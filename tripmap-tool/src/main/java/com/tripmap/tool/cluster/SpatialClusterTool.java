@@ -56,7 +56,9 @@ import java.util.Map;
  * 300002（设计说明书 §7.3"不可行尽早拒绝"）。</p>
  *
  * <p><b>不做</b>：district_adcode 跨江跨山校正——由通勤禁配回切环承担（编排层 3.6）；
- * 簇→天排序按簇质心邻近关系贪心，仅降换区成本（设计说明书 §6.3"日序安排"）。</p>
+ * 簇编号排序按簇质心邻近关系贪心，仅为稳定输出顺序。<b>v1.5 语义修正</b>：该排序
+ * <b>不代表行程日期</b>，簇 ↔ 日期映射由编排层 LLM 节点决定（设计说明书 v1.5 §6.3，
+ * graph 层 3.6）。</p>
  */
 @Component
 public class SpatialClusterTool implements TripTool<ClusterInput, ClusterOutput> {
@@ -104,7 +106,7 @@ public class SpatialClusterTool implements TripTool<ClusterInput, ClusterOutput>
         // ---------- 2. 构建并求解 CP-SAT 模型 ----------
         int[] assign = solve(candidates, dist, input.getForbiddenPairs(), anchorGroups, k);
 
-        // ---------- 3. 簇→天排序（设计说明书 §6.3"日序安排"） ----------
+        // ---------- 3. 簇排序（稳定编号；v1.5 起无日期语义，日期映射在编排层） ----------
         double[][] centroids = computeCentroids(candidates, assign, k);
         int[] dayOrder = orderClusters(centroids, k);
 
@@ -419,9 +421,9 @@ public class SpatialClusterTool implements TripTool<ClusterInput, ClusterOutput>
     }
 
     /**
-     * 从簇 0（有必去点时即首个锚定簇）出发按质心贪心最近邻排序：
-     * 相邻天的区域尽量接近，降低换区成本（设计说明书 §6.3"日序安排"）。
-     * 距离相等取簇下标小者（确定性）。
+     * 从簇 0（有必去点时即首个锚定簇）出发按质心贪心最近邻排序，距离相等取簇下标小者。
+     * v1.5 起仅为稳定输出编号（保证同输入同输出、便于日志比对），不承担“日序安排”——
+     * 簇 ↔ 真实日期映射由编排层 LLM 节点决定（设计说明书 v1.5 §6.3）。
      */
     private int[] orderClusters(double[][] centroids, int k) {
         int[] order = new int[k];
@@ -463,7 +465,7 @@ public class SpatialClusterTool implements TripTool<ClusterInput, ClusterOutput>
                 }
             }
             clusters.add(DayCluster.builder()
-                    .daySeq(seq + 1)
+                    .clusterSeq(seq + 1)
                     .points(points)
                     .centroidLat(centroids[c][0])
                     .centroidLng(centroids[c][1])
@@ -486,8 +488,8 @@ public class SpatialClusterTool implements TripTool<ClusterInput, ClusterOutput>
                 output.getAnchorGroupCount(), properties.getMinPoisPerDay(),
                 properties.getMaxPoisPerDay(), properties.getMaxClusterDiameterMeters() / 1000));
         for (DayCluster day : output.getClusters()) {
-            sb.append(String.format("  第 %d 天%s 质心(%.5f, %.5f) 共 %d 点：%s%n",
-                    day.getDaySeq(), day.isAnchored() ? "（锚定）" : "（自由）",
+            sb.append(String.format("  簇 %d%s 质心(%.5f, %.5f) 共 %d 点：%s%n",
+                    day.getClusterSeq(), day.isAnchored() ? "（锚定）" : "（自由）",
                     day.getCentroidLat(), day.getCentroidLng(), day.getPoints().size(),
                     day.getPoints().stream()
                             .map(p -> p.getName() + "(id=" + p.getId() + (p.isMustVisit() ? ",必去" : "") + ")")

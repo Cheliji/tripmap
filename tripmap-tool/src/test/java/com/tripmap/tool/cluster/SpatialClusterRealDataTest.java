@@ -119,8 +119,8 @@ class SpatialClusterRealDataTest {
     private void printOutput(ClusterOutput output) {
         System.out.printf("  ---- 聚类结果（锚组 %d）----%n", output.getAnchorGroupCount());
         for (DayCluster day : output.getClusters()) {
-            System.out.printf("  第 %d 天%s 质心(%.4f, %.4f) %2d 点：%s%n",
-                    day.getDaySeq(), day.isAnchored() ? "[锚]" : "[自]",
+            System.out.printf("  簇 %d%s 质心(%.4f, %.4f) %2d 点：%s%n",
+                    day.getClusterSeq(), day.isAnchored() ? "[锚]" : "[自]",
                     day.getCentroidLat(), day.getCentroidLng(), day.getPoints().size(),
                     day.getPoints().stream()
                             .map(p -> p.getName() + "[" + p.getDistrict() + "]")
@@ -142,8 +142,8 @@ class SpatialClusterRealDataTest {
             int size = day.getPoints().size();
             assertTrue(size >= properties.getMinPoisPerDay()
                             && size <= properties.getMaxPoisPerDay(),
-                    String.format("第 %d 天 %d 点，超出硬约束 [%d,%d]",
-                            day.getDaySeq(), size,
+                    String.format("簇 %d %d 点，超出硬约束 [%d,%d]",
+                            day.getClusterSeq(), size,
                             properties.getMinPoisPerDay(), properties.getMaxPoisPerDay()));
         }
     }
@@ -203,14 +203,14 @@ class SpatialClusterRealDataTest {
                     .collect(Collectors.toSet());
             Set<Long> sb = b.getClusters().get(i).getPoints().stream().map(PoiCandidate::getId)
                     .collect(Collectors.toSet());
-            System.out.printf("  第 %d 天: %s %s%n", i + 1, sa, sa.equals(sb) ? "= 第二次 ✓" : "≠ 第二次 ✗");
+            System.out.printf("  簇 %d: %s %s%n", i + 1, sa, sa.equals(sb) ? "= 第二次 ✓" : "≠ 第二次 ✗");
             assertEquals(sa, sb, "同输入必须同输出（确定性）");
         }
         assertPartition(a);
     }
 
     @Test
-    @DisplayName("远距离必去点锚定：雷峰塔(982,市中心) + 淳安东山尖(576,远郊143km)，k=5 各占一天")
+    @DisplayName("远距离必去点锚定：雷峰塔(982,市中心) + 淳安东山尖(576,远郊143km)，k=5 各锚定一簇")
     void realDataDistantAnchors() {
         Set<Long> must = Set.of(982L, 576L);
         printInput("必去=雷峰塔(市中心) + 淳安东山尖(远郊约143km)，k=5", 5, must);
@@ -223,8 +223,8 @@ class SpatialClusterRealDataTest {
         assertSizeWithinBounds(output);
         DayCluster downtown = dayOf(output, 982);
         DayCluster far = dayOf(output, 576);
-        assertTrue(downtown.isAnchored() && far.isAnchored(), "两个必去点各自锚定一天");
-        assertTrue(downtown.getDaySeq() != far.getDaySeq(), "两个远距离必去点不能同一天");
+        assertTrue(downtown.isAnchored() && far.isAnchored(), "两个必去点各自锚定一簇");
+        assertTrue(downtown.getClusterSeq() != far.getClusterSeq(), "两个远距离必去点不能同簇");
         // 淳安锚定簇不得混入市中心点（市中心非孤点受直径约束）；远郊孤点可就近并入
         assertTrue(far.getPoints().stream()
                         .noneMatch(p -> p.getId() == 982L || p.getId() == 2797L),
@@ -232,7 +232,7 @@ class SpatialClusterRealDataTest {
     }
 
     @Test
-    @DisplayName("近邻必去点归并：大桥村(782) 与 观音庙(110) 相距约 1.3km，同组同一天")
+    @DisplayName("近邻必去点归并：大桥村(782) 与 观音庙(110) 相距约 1.3km，同组同簇")
     void realDataNearbyMustVisitMerged() {
         Set<Long> must = Set.of(782L, 110L);
         printInput("必去=大桥村文化广场 + 观音庙（相距约 1.3km，萧山南部），k=5", 5, must);
@@ -244,12 +244,12 @@ class SpatialClusterRealDataTest {
         assertPartition(output);
         assertSizeWithinBounds(output);
         DayCluster merged = dayOf(output, 782);
-        assertEquals(merged.getDaySeq(), dayOf(output, 110).getDaySeq(), "两个相邻必去点必须同一天");
+        assertEquals(merged.getClusterSeq(), dayOf(output, 110).getClusterSeq(), "两个相邻必去点必须同簇");
         assertTrue(merged.isAnchored());
     }
 
     @Test
-    @DisplayName("孤点豁免：远郊淳安点并入最近簇（不强制独占一天），不与其他远郊孤点同天")
+    @DisplayName("孤点豁免：远郊淳安点并入最近簇（不强制独占一簇），不与市中心点同簇")
     void realDataOutlierExemption() {
         printInput("无必去点，k=8（验证孤点豁免：远郊孤点不强制独占一天，就近并入）", 8, Set.of());
         ClusterOutput output = tool.execute(ClusterInput.builder()
@@ -257,12 +257,12 @@ class SpatialClusterRealDataTest {
         printOutput(output);
         assertPartition(output);
         assertSizeWithinBounds(output);
-        // 淳安远郊点(143km)：孤点豁免下并入最近簇（可能与另一远郊孤点同天，
-        // 因为二者互为最近邻），但不得与市中心点同天（市中心非孤点受直径约束）
+        // 淳安远郊点(143km)：孤点豁免下并入最近簇（可能与另一远郊孤点同簇，
+        // 因为二者互为最近邻），但不得与市中心点同簇（市中心非孤点受直径约束）
         DayCluster chunAn = dayOf(output, 576);
         assertTrue(chunAn.getPoints().stream()
                         .noneMatch(p -> p.getId() == 982L || p.getId() == 2797L),
-                "淳安东山尖不得与市中心点同天（市中心受直径约束）");
+                "淳安东山尖不得与市中心点同簇（市中心受直径约束）");
         List<Integer> sizes = output.getClusters().stream()
                 .map(d -> d.getPoints().size()).sorted().toList();
         System.out.printf("  簇大小分布（升序）: %s（最大=%d）%n", sizes, sizes.get(sizes.size() - 1));
@@ -281,15 +281,15 @@ class SpatialClusterRealDataTest {
     }
 
     @Test
-    @DisplayName("簇→天排序：贪心链性质校验（相邻天质心最近）")
+    @DisplayName("簇编号排序：贪心链性质校验（相邻编号质心最近；v1.5 起仅为稳定编号，无日期语义）")
     void realDataDayOrderingGreedyChain() {
-        printInput("k=5 排序校验：每个后续天必须是当时质心最近者", 5, Set.of());
+        printInput("k=5 排序校验：每个后续簇必须是当时质心最近者", 5, Set.of());
         ClusterOutput output = tool.execute(ClusterInput.builder()
                 .candidates(REAL_POIS).days(5).build());
         printOutput(output);
         assertPartition(output);
 
-        // 贪心链性质：day(i+1) 的质心是所有未排簇中离 day(i) 最近的
+        // 贪心链性质：clusterSeq(i+1) 的质心是所有未排簇中离 clusterSeq(i) 最近的
         List<DayCluster> days = output.getClusters();
         for (int i = 1; i < days.size(); i++) {
             DayCluster prev = days.get(i - 1);
@@ -297,10 +297,10 @@ class SpatialClusterRealDataTest {
             for (int j = i + 1; j < days.size(); j++) {
                 double alternative = centroidDist(prev, days.get(j));
                 assertTrue(actual <= alternative + 1e-9,
-                        String.format("第 %d 天应选质心最近者：实际 %.1fkm vs 候选第 %d 天 %.1fkm",
+                        String.format("簇 %d 应选质心最近者：实际 %.1fkm vs 候选簇 %d %.1fkm",
                                 i + 1, actual / 1000, j + 1, alternative / 1000));
             }
-            System.out.printf("  第 %d 天 → 第 %d 天质心距离 %.1f km（最近者 ✓）%n",
+            System.out.printf("  簇 %d → 簇 %d 质心距离 %.1f km（最近者 ✓）%n",
                     i, i + 1, actual / 1000);
         }
     }
@@ -325,7 +325,7 @@ class SpatialClusterRealDataTest {
         assertEquals(ResultCode.PLAN_INFEASIBLE.getCode(), e.getCode());
     }
 
-    /** 两天簇质心的 haversine 距离（米） */
+    /** 两簇质心的 haversine 距离（米） */
     private double centroidDist(DayCluster a, DayCluster b) {
         double radLat1 = Math.toRadians(a.getCentroidLat());
         double radLat2 = Math.toRadians(b.getCentroidLat());

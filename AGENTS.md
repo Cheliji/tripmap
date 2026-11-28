@@ -11,7 +11,7 @@ tripmap 是一个以 **Agent 编排**为核心的旅游行程规划系统：用�
 
 **核心设计原则（不得违背）：**
 
-1. **几何正确性由算法与外部 API 保证，不由模型保证**——路径、聚类、通勤全部来自确定性代码；
+1. **几何正确性由算法与外部 API 保证，不由模型保证**——聚类、通勤全部来自确定性代码；日内编排（v1.5 起）由 LLM 承担，但簇内通勤矩阵、open_hours、天气等事实依据必须来自工具，LLM 只做编排不造事实；
 2. **事实全部来自工具**——模型只能看到工具签名，景点存在性、天气、开放时间等一律走工具/API，严禁让 LLM 凭空生成事实数据；
 3. **评测双保险**——五项硬校验（代码执行、零 Token）+ LLM 软评分，失败局部回退修复，禁止整轮重跑；
 4. **攻略只叙述、不改序**——攻略生成节点按已定顺序输出，不得增删或调换景点。
@@ -24,7 +24,7 @@ tripmap 是一个以 **Agent 编排**为核心的旅游行程规划系统：用�
 | 构建 | Maven 多模块 |
 | 数据库 | MySQL 8（DDL 必须方言中立，后续平滑迁移 PostgreSQL） |
 | 缓存 | Redis |
-| 求解器 | 空间划分：OR-Tools CP-SAT（约束划分，每日 1～7 点/簇直径/必去锚定为硬约束，2026-11 v1.4 由 K-Means 重做）；路径排序：纯 Java 精确枚举（全排列 n!/2 去对称 + 时间窗剪枝，n≤8 毫秒级且数学最优，维持不使用 OR-Tools） |
+| 求解器 | 空间划分：OR-Tools CP-SAT（约束划分，每日 1～7 点/簇直径/必去锚定为硬约束，2026-11 v1.4 由 K-Means 重做）；~~路径排序：纯 Java 精确枚举~~（v1.5 废除：固定日期+时间窗硬约束经常无解，日内编排改由 LLM 节点承担，簇内通勤矩阵作为 prompt 事实依据） |
 | 编排 | Spring AI Alibaba Graph（StateGraph） |
 | LLM | DeepSeek（flash 档位）/ 硅基流动（统一 ChatClient 抽象，先跑通一家） |
 | 前端 | Vue 3（独立工程 `tripmap-front`，非 Maven 模块） |
@@ -55,7 +55,7 @@ tripmap/
 ├── tripmap-dal/               # 数据层：entity、mapper/repository、通用 DDL 脚本（方言中立）
 │   └── src/main/java/.../dal/{entity,mapper}
 ├── tripmap-tool/              # 工具层：六个工具 + 外部 API 客户端（高德/天气/搜索/LLM 适配）
-│   └── src/main/java/.../tool/{poi,weather,commute,cluster,tsp,search}
+│   └── src/main/java/.../tool/{poi,weather,commute,cluster,search}（tsp 已随 v1.5 废除删除）
 ├── tripmap-poi/               # 离线 POI 数据加工（零 Spring 脚本：采集/增强/入库，不参与运行时）
 │   └── src/main/java/.../poi/{collect,enrich,importdb,excel,util}
 ├── tripmap-graph/             # 编排层：ChatClient 封装、StateGraph 定义、各节点实现、评测与回退

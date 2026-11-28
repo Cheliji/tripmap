@@ -23,7 +23,7 @@ import java.util.List;
 @AllArgsConstructor
 public class ClusterOutput implements ToolOutput {
 
-    /** 按日排序的簇列表（daySeq 1..k 连续） */
+    /** 簇列表（clusterSeq 1..k 连续，按簇质心邻近关系排序；v1.5 起仅为稳定编号，无日期语义） */
     private List<DayCluster> clusters;
 
     /** 行程天数（k） */

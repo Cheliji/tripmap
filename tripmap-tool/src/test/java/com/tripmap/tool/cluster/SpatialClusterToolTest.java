@@ -58,8 +58,8 @@ class SpatialClusterToolTest {
     private void printOutput(ClusterOutput output) {
         System.out.printf("  ---- 聚类结果（锚组 %d）----%n", output.getAnchorGroupCount());
         for (DayCluster day : output.getClusters()) {
-            System.out.printf("  第 %d 天%s 质心(%.4f, %.4f) %d 点: %s%n",
-                    day.getDaySeq(), day.isAnchored() ? "[锚定]" : "[自由]",
+            System.out.printf("  簇 %d%s 质心(%.4f, %.4f) %d 点: %s%n",
+                    day.getClusterSeq(), day.isAnchored() ? "[锚定]" : "[自由]",
                     day.getCentroidLat(), day.getCentroidLng(), day.getPoints().size(),
                     day.getPoints().stream().map(PoiCandidate::getName)
                             .collect(Collectors.joining("、")));
@@ -115,8 +115,8 @@ class SpatialClusterToolTest {
             int size = day.getPoints().size();
             assertTrue(size >= properties.getMinPoisPerDay()
                             && size <= properties.getMaxPoisPerDay(),
-                    String.format("第 %d 天 %d 点，超出硬约束 [%d,%d]",
-                            day.getDaySeq(), size,
+                    String.format("簇 %d %d 点，超出硬约束 [%d,%d]",
+                            day.getClusterSeq(), size,
                             properties.getMinPoisPerDay(), properties.getMaxPoisPerDay()));
         }
     }
@@ -144,9 +144,9 @@ class SpatialClusterToolTest {
         Set<Long> day1 = idsOf(output.getClusters().get(0));
         Set<Long> day2 = idsOf(output.getClusters().get(1));
         assertTrue(day1.equals(westLakeIds) || day1.equals(liangzhuIds),
-                "第 1 天应为完整地理簇，实际 " + day1);
+                "簇 1 应为完整地理簇，实际 " + day1);
         assertTrue(day2.equals(westLakeIds) || day2.equals(liangzhuIds),
-                "第 2 天应为完整地理簇，实际 " + day2);
+                "簇 2 应为完整地理簇，实际 " + day2);
     }
 
     @Test
@@ -178,17 +178,17 @@ class SpatialClusterToolTest {
 
         ClusterOutput first = tool.execute(input);
         ClusterOutput second = tool.execute(input);
-        System.out.printf("%n  两次运行逐日成员集合对比：%n");
+        System.out.printf("%n  两次运行逐簇成员集合对比：%n");
         for (int i = 0; i < first.getClusters().size(); i++) {
             Set<Long> a = idsOf(first.getClusters().get(i));
             Set<Long> b = idsOf(second.getClusters().get(i));
-            System.out.printf("  第 %d 天: 第一次 %s / 第二次 %s%n", i + 1, a, b);
+            System.out.printf("  簇 %d: 第一次 %s / 第二次 %s%n", i + 1, a, b);
             assertEquals(a, b, "同输入必须同输出（确定性）");
         }
     }
 
     @Test
-    @DisplayName("必去点锚定：两个远距离必去点各占一天，组内自由点被吸入同簇")
+    @DisplayName("必去点锚定：两个远距离必去点各锚定一簇，组内自由点被吸入同簇")
     void mustVisitAnchored() {
         List<PoiCandidate> candidates = new ArrayList<>();
         // 西湖簇 3 个自由点 + 1 个必去（断桥残雪）
@@ -208,22 +208,22 @@ class SpatialClusterToolTest {
         assertEquals(2, output.getAnchorGroupCount());
         DayCluster westLakeDay = dayOf(output, 1);
         DayCluster liangzhuDay = dayOf(output, 11);
-        assertTrue(westLakeDay.isAnchored() && liangzhuDay.isAnchored(), "两个必去点应各自锚定一天");
-        assertTrue(westLakeDay.getDaySeq() != liangzhuDay.getDaySeq(), "两个远距离必去点不能同一天");
+        assertTrue(westLakeDay.isAnchored() && liangzhuDay.isAnchored(), "两个必去点应各自锚定一簇");
+        assertTrue(westLakeDay.getClusterSeq() != liangzhuDay.getClusterSeq(), "两个远距离必去点不能同簇");
         // 邻近自由点被必去点"吸"进同簇
         assertEquals(Set.of(1L, 2L, 3L), idsOf(westLakeDay));
         assertEquals(Set.of(11L, 12L, 13L), idsOf(liangzhuDay));
     }
 
     @Test
-    @DisplayName("必去点近邻归并：相距约 1km 的两个必去点归为同组同一天")
+    @DisplayName("必去点近邻归并：相距约 1km 的两个必去点归为同组同簇")
     void nearbyMustVisitsMerged() {
         List<PoiCandidate> candidates = new ArrayList<>();
         // 断桥残雪 ↔ 平湖秋月 约 1km < 阈值 1500m，应归并
         candidates.add(poi(1, "断桥残雪", 30.2586, 120.1517, true));
         candidates.add(poi(2, "平湖秋月", 30.2534, 120.1432, true));
         candidates.add(poi(3, "苏堤春晓", 30.2385, 120.1340));
-        // 良渚簇（k=2 的第二天）
+        // 良渚簇（k=2 的另一簇）
         candidates.addAll(liangzhu(11));
         printInput("两个相邻必去点（约 1km）+ 西湖自由点 + 良渚簇，k=2", candidates, 2);
 
@@ -233,7 +233,7 @@ class SpatialClusterToolTest {
 
         assertEquals(1, output.getAnchorGroupCount(), "相邻必去点应归并为 1 个锚组");
         DayCluster westLakeDay = dayOf(output, 1);
-        assertEquals(idsOf(westLakeDay), idsOf(dayOf(output, 2)), "两个相邻必去点必须同一天");
+        assertEquals(idsOf(westLakeDay), idsOf(dayOf(output, 2)), "两个相邻必去点必须同簇");
         assertTrue(westLakeDay.isAnchored());
     }
 
@@ -253,7 +253,7 @@ class SpatialClusterToolTest {
     }
 
     @Test
-    @DisplayName("簇直径硬约束：西湖 6 点 + 良渚孤点，k=2 → 良渚独占一天（单点远郊日合法）")
+    @DisplayName("簇直径硬约束：西湖 6 点 + 良渚孤点，k=2 → 良渚独占一簇（单点远郊簇合法）")
     void diameterConstraintSinglePointDay() {
         List<PoiCandidate> candidates = new ArrayList<>();
         candidates.add(poi(1, "断桥残雪", 30.2586, 120.1517));
@@ -271,12 +271,12 @@ class SpatialClusterToolTest {
 
         assertSizeWithinBounds(output);
         // 直径约束下良渚点无法与任何西湖点同天 → 独占一天（合法单点远郊日）
-        assertEquals(Set.of(11L), idsOf(dayOf(output, 11)), "良渚孤点应独占一天（单点远郊日）");
+        assertEquals(Set.of(11L), idsOf(dayOf(output, 11)), "良渚孤点应独占一簇（单点远郊簇）");
         assertEquals(6, dayOf(output, 1).getPoints().size(), "西湖 6 点应完整保留（未超 7 上限）");
     }
 
     @Test
-    @DisplayName("禁配回切：西湖(1,3)被禁配后分天，k=3 装得下（通勤超时点对的模型侧）")
+    @DisplayName("禁配回切：西湖(1,3)被禁配后分簇，k=3 装得下（通勤超时点对的模型侧）")
     void forbiddenPairSeparated() {
         List<PoiCandidate> candidates = new ArrayList<>();
         candidates.addAll(westLake(1)); // 1 断桥残雪、2 平湖秋月、3 苏堤春晓、4 雷峰塔
@@ -292,12 +292,12 @@ class SpatialClusterToolTest {
         printOutput(output);
 
         assertSizeWithinBounds(output);
-        assertTrue(dayOf(output, 1).getDaySeq() != dayOf(output, 3).getDaySeq(),
-                "禁配的两个 POI 必须分天（回切环生效）");
+        assertTrue(dayOf(output, 1).getClusterSeq() != dayOf(output, 3).getClusterSeq(),
+                "禁配的两个 POI 必须分簇（回切环生效）");
     }
 
     @Test
-    @DisplayName("簇→天排序：西→中→东线性三簇按贪心最近邻编号")
+    @DisplayName("簇编号排序：西→中→东线性三簇按贪心最近邻编号（v1.5 起仅为稳定编号，无日期语义）")
     void dayOrderingByCentroidProximity() {
         List<PoiCandidate> candidates = new ArrayList<>();
         // 西簇（西溪，约 120.06）：含必去点钉住排序起点
@@ -317,9 +317,10 @@ class SpatialClusterToolTest {
 
         assertSizeWithinBounds(output);
         // 起点 = 首个锚定簇（西溪），最近邻链：西溪 → 西湖（~8km）→ 钱江新城（~7km）
-        assertEquals(1, dayOf(output, 1).getDaySeq(), "西溪簇应为第 1 天（排序起点）");
-        assertEquals(2, dayOf(output, 3).getDaySeq(), "西湖簇居中，应为第 2 天");
-        assertEquals(3, dayOf(output, 5).getDaySeq(), "钱江新城簇应为第 3 天");
+        // v1.5：clusterSeq 仅验证稳定编号顺序，不再解读为行程日期
+        assertEquals(1, dayOf(output, 1).getClusterSeq(), "西溪簇应编号为簇 1（排序起点）");
+        assertEquals(2, dayOf(output, 3).getClusterSeq(), "西湖簇居中，应编号为簇 2");
+        assertEquals(3, dayOf(output, 5).getClusterSeq(), "钱江新城簇应编号为簇 3");
     }
 
     @Test
