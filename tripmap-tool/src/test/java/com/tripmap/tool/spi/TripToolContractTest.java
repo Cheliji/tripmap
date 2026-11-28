@@ -49,8 +49,9 @@ class TripToolContractTest {
     }
 
     @Test
-    void 工具名集合六个且唯一() {
-        assertEquals(6, ToolNames.all().size());
+    void 工具名集合五个且唯一() {
+        // v1.5：route_solve（TSP 精确枚举）废除，六工具收敛为五工具
+        assertEquals(5, ToolNames.all().size());
         // 二次获取不可变且内容一致
         assertEquals(ToolNames.all(), ToolNames.all());
     }

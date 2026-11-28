@@ -15,7 +15,7 @@ import java.util.List;
  * <p>对称矩阵：按无序对 (i&lt;j) 调用高德一次后镜像填充（省一半配额，
  * 通勤近似方向无关）。{@link #durationsSeconds}{@code [i][j]} 单位秒，
  * 对角线为 0，不可达/降级项为 -1；缺失对同时以 {@link #missingPairs}
- * 明文列出（"idA→idB"，idA&lt;idB），供 2.6 TSP 与 3.8 评测消费。</p>
+ * 明文列出（"idA→idB"，idA&lt;idB），供 3.6 日内编排节点（v1.5 起为 LLM 编排）与 3.8 评测消费。</p>
  */
 @Data
 @Builder

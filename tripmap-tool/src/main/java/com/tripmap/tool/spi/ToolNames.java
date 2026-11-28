@@ -22,8 +22,7 @@ public final class ToolNames {
     public static final String COMMUTE_MATRIX = "commute_matrix";
     /** 空间聚类工具（任务 2.5） */
     public static final String SPATIAL_CLUSTER = "spatial_cluster";
-    /** 日内路径求解工具（任务 2.6，双开放最短路径精确枚举） */
-    public static final String ROUTE_SOLVE = "route_solve";
+    // 日内路径求解工具 route_solve 已于 v1.5 废除：日内编排改由 LLM 节点承担（graph 层 3.6，设计说明书 v1.5 §6.3）
     /** 联网搜索工具（任务 2.7） */
     public static final String WEB_SEARCH = "web_search";
 
@@ -33,6 +32,6 @@ public final class ToolNames {
     /** 全部工具名（埋点与巡检用） */
     public static Set<String> all() {
         return Set.copyOf(Arrays.asList(POI_SEARCH, WEATHER_QUERY, COMMUTE_MATRIX,
-                SPATIAL_CLUSTER, ROUTE_SOLVE, WEB_SEARCH));
+                SPATIAL_CLUSTER, WEB_SEARCH));
     }
 }
