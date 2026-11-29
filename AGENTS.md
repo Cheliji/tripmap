@@ -42,6 +42,7 @@ tripmap 是一个以 **Agent 编排**为核心的旅游行程规划系统：用�
 | [tripmap数据库设计说明书.md](docs/tripmap数据库设计说明书.md) | 数据库唯一文字依据：设计原则、七表字段口径、机制落点、ORM 约定、PG 迁移清单（任务 1.2.5） |
 | [TASKS.md](docs/TASKS.md) | 任务拆解与执行顺序（阶段 0 → M1~M4 → M5 评测），开发按此推进并勾选 |
 | [AGENTS.md](AGENTS.md) | 本文件（根目录常驻，编码代理约定俗成位置） |
+| [SpringAI-Alibaba-Graph开发参考.md](SpringAI-Alibaba-Graph开发参考.md) | Spring AI Alibaba Graph 官方 API 编码约束（根目录，不入库）：凡写 StateGraph/节点/边/checkpoint 代码前必读，API 以该文与所引版本源码为准 |
 
 ## 4. 项目结构
 
