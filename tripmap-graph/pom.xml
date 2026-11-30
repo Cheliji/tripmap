@@ -20,5 +20,15 @@
             <artifactId>tripmap-tool</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- 结构化输出封装（任务 3.1.2）：JSON 解析与反序列化 -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <!-- 结构化输出封装（任务 3.1.2）：JSON Schema 本地机器裁决（设计说明书 §6.3） -->
+        <dependency>
+            <groupId>com.networknt</groupId>
+            <artifactId>json-schema-validator</artifactId>
+        </dependency>
     </dependencies>
 </project>
