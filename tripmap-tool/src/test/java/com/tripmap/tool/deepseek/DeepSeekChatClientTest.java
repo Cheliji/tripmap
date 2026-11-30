@@ -1,6 +1,7 @@
 package com.tripmap.tool.deepseek;
 
 import com.tripmap.common.exception.ExternalApiException;
+import com.tripmap.common.llm.ChatMessage;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
@@ -8,6 +9,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -114,5 +116,33 @@ class DeepSeekChatClientTest {
         server.enqueue(new MockResponse().setResponseCode(200)
                 .setBody("{\"choices\": [{\"message\": {\"content\": \"\"}}]}"));
         assertThrows(ExternalApiException.class, () -> newClient().chatJson("s", "u"));
+    }
+
+    @Test
+    void 多轮消息列表按角色顺序序列化() throws Exception {
+        System.out.println("===== 场景：多轮对话（含 assistant 历史轮）按 OpenAI 协议序列化 =====");
+        server.enqueue(new MockResponse().setResponseCode(200)
+                .setBody("{\"choices\": [{\"message\": {\"content\": \"{}\"}}]}"));
+
+        newClient().chatJson(List.of(
+                ChatMessage.system("系统-1"),
+                ChatMessage.user("用户-1"),
+                ChatMessage.assistant("助手-1"),
+                ChatMessage.user("用户-2")));
+
+        RecordedRequest request = server.takeRequest(1, TimeUnit.SECONDS);
+        String body = request.getBody().readUtf8();
+        System.out.println("请求体 messages: " + body);
+        assertTrue(body.contains("{\"role\":\"system\",\"content\":\"系统-1\"}"), "system 轮: " + body);
+        assertTrue(body.contains("{\"role\":\"assistant\",\"content\":\"助手-1\"}"), "assistant 历史轮应原样带上: " + body);
+        int idxU1 = body.indexOf("用户-1");
+        int idxA1 = body.indexOf("助手-1");
+        int idxU2 = body.indexOf("用户-2");
+        assertTrue(idxU1 > 0 && idxU1 < idxA1 && idxA1 < idxU2, "四轮顺序应为 system→user→assistant→user: " + body);
+        System.out.println("断言通过: 四轮消息角色小写序列化、顺序保持");
+
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> newClient().chatJson(List.of()));
+        System.out.println("空消息列表快速失败: " + e.getMessage());
     }
 }

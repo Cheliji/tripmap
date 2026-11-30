@@ -2,8 +2,10 @@ package com.tripmap.tool.deepseek;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.tripmap.common.exception.ExternalApiException;
+import com.tripmap.common.llm.ChatMessage;
 import com.tripmap.common.result.ResultCode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,6 +17,7 @@ import org.springframework.web.client.RestClientResponseException;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -53,16 +56,29 @@ public class DeepSeekChatClient {
     }
 
     /**
-     * 单次结构化整理调用：system + user 两轮消息，返回模型输出的 JSON 文本。
+     * 单轮便捷入口：system + user 两轮消息（tripmap-poi 结构化整理等单轮场景用）。
      *
      * @param systemPrompt 系统提示词（整理规则、受控词表等）
      * @param userMessage  用户消息（POI 高德字段 + 搜索素材）
      * @return 模型输出文本（预期为合法 JSON，解析由调用方负责）
+     */
+    public String chatJson(String systemPrompt, String userMessage) {
+        return chatJson(List.of(ChatMessage.system(systemPrompt), ChatMessage.user(userMessage)));
+    }
+
+    /**
+     * 多轮对话调用：完整消息列表（system/user/assistant 任意轮次），返回模型输出文本。
+     *
+     * @param messages 对话消息列表（至少一条，多轮场景含 assistant 历史轮次）
+     * @return 模型输出文本（choices[0].message.content，信封已在本层解析，调用方不接触协议结构）
      * @throws ExternalApiException 可重试错误耗尽后抛出（retryable=true），
      *                              不可重试错误（4xx/响应非法）立即抛出（retryable=false）
      */
-    public String chatJson(String systemPrompt, String userMessage) {
-        String body = buildRequestBody(systemPrompt, userMessage);
+    public String chatJson(List<ChatMessage> messages) {
+        if (messages == null || messages.isEmpty()) {
+            throw new IllegalArgumentException("对话消息列表不能为空");
+        }
+        String body = buildRequestBody(messages);
         int maxAttempts = properties.getMaxRetries() + 1;
         for (int attempt = 1; ; attempt++) {
             try {
@@ -96,21 +112,20 @@ public class DeepSeekChatClient {
         }
     }
 
-    private String buildRequestBody(String systemPrompt, String userMessage) {
-        try {
-            ObjectMapper om = objectMapper;
-            JsonNode messages = om.createArrayNode()
-                    .add(om.createObjectNode().put("role", "system").put("content", systemPrompt))
-                    .add(om.createObjectNode().put("role", "user").put("content", userMessage));
-            ObjectNode root = om.createObjectNode();
-            root.put("model", properties.getChatModel());
-            root.set("messages", messages);
-            root.put("temperature", properties.getChatTemperature());
-            root.set("response_format", om.createObjectNode().put("type", "json_object"));
-            return root.toString();
-        } catch (Exception e) {
-            throw new IllegalStateException("LLM 请求体构建失败", e);
+    private String buildRequestBody(List<ChatMessage> messages) {
+        ObjectMapper om = objectMapper;
+        ArrayNode messageNodes = om.createArrayNode();
+        for (ChatMessage message : messages) {
+            messageNodes.add(om.createObjectNode()
+                    .put("role", message.role().wireValue())
+                    .put("content", message.content()));
         }
+        ObjectNode root = om.createObjectNode();
+        root.put("model", properties.getChatModel());
+        root.set("messages", messageNodes);
+        root.put("temperature", properties.getChatTemperature());
+        root.set("response_format", om.createObjectNode().put("type", "json_object"));
+        return root.toString();
     }
 
     /** 提取 choices[0].message.content；结构非法（无 choices/无 content）视为不可重试失败 */

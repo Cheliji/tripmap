@@ -8,10 +8,12 @@ import com.networknt.schema.JsonSchemaFactory;
 import com.networknt.schema.SpecVersion;
 import com.networknt.schema.ValidationMessage;
 import com.tripmap.common.exception.ExternalApiException;
+import com.tripmap.common.llm.ChatMessage;
 import com.tripmap.common.result.ResultCode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -26,8 +28,9 @@ import java.util.stream.Collectors;
  *       {@code response_format=json_object} 只保证"是合法 JSON"，不保证字段齐全/
  *       类型正确/枚举合法；</li>
  *   <li><b>解析失败重试</b>：非法 JSON / Schema 违规 / 反序列化失败，均把"具体哪错了"
- *       反馈给模型自我修正（局部修复，不整轮重跑，AGENTS.md 第 1 节），
- *       最多重试 {@code spec.maxRetries} 次。与传输层重试（429/5xx）是两个独立维度，
+ *       以对话轮次回填（assistant 错误输出 + user 修正要求），模型对照自己说错的话
+ *       自我修正（局部修复，不整轮重跑，AGENTS.md 第 1 节），最多重试
+ *       {@code spec.maxRetries} 次。与传输层重试（429/5xx）是两个独立维度，
  *       互不混用计数；</li>
  *   <li><b>ID 回库校验</b>：清单外 ID（幻觉引用）视为校验失败，同样走反馈重试；
  *       重试耗尽即拒绝——幻觉事实绝不放行下游。</li>
@@ -75,12 +78,15 @@ public class StructuredChatClient {
                 + "\n\n【输出契约】你的回复有且仅有一个 JSON 对象，不要输出任何解释文字或 Markdown 代码围栏，"
                 + "严格遵守以下 JSON Schema：\n" + spec.getJsonSchema();
 
+        // 对话历史随重试增长：assistant 错误轮 + user 修正轮依次回填，模型对照自己的错误自我修正
+        List<ChatMessage> messages = new ArrayList<>();
+        messages.add(ChatMessage.system(contractPrompt));
+        messages.add(ChatMessage.user(userMessage));
+
         String feedback = null;
         int maxAttempts = spec.getMaxRetries() + 1;
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-            String user = feedback == null ? userMessage
-                    : userMessage + "\n\n【修正要求】你上一次的输出未通过校验，请逐项修正后重新输出：\n" + feedback;
-            String raw = chatClient.chat(contractPrompt, user);
+            String raw = chatClient.chat(List.copyOf(messages));
             try {
                 T value = parseValidateAndCheck(raw, schema, spec);
                 if (attempt > 1) {
@@ -90,6 +96,8 @@ public class StructuredChatClient {
             } catch (OutputRejectedException e) {
                 log.warn("LLM 结构化输出第 {}/{} 次未通过校验：{}", attempt, maxAttempts, e.getMessage());
                 feedback = e.getMessage();
+                messages.add(ChatMessage.assistant(raw));
+                messages.add(ChatMessage.user("【修正要求】你上一次的输出未通过校验，请逐项修正后重新输出：\n" + feedback));
             }
         }
         log.error("LLM 结构化输出连续 {} 次未通过校验，拒绝放行。最后原因：{}", maxAttempts, feedback);

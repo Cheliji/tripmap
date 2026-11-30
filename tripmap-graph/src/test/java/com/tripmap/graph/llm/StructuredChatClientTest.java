@@ -1,6 +1,7 @@
 package com.tripmap.graph.llm;
 
 import com.tripmap.common.exception.ExternalApiException;
+import com.tripmap.common.llm.ChatMessage;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayDeque;
@@ -19,6 +20,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>覆盖任务要求的三类异常路径：<b>非法 JSON、字段缺失、清单外 ID</b>，
  * 外加成功路径与 Markdown 围栏兼容。全部用脚本化桩 {@link StubChatClient}
  * 预制模型坏响应，不依赖真实 API。</p>
+ *
+ * <p>重试反馈以对话轮次回填（assistant 错误轮 + user 修正轮），
+ * 用例同时断言消息序列结构（角色顺序、错误输出原样回填）。</p>
  *
  * <p>按 AGENTS.md 测试定规：每个用例 System.out 打印场景/输入/中间反馈/最终输出，
  * console 输出可直接当演示看。</p>
@@ -55,20 +59,18 @@ class StructuredChatClientTest {
                 .build();
     }
 
-    /** 脚本化 LLM 桩：按队列依次返回预制响应，并记录每次调用的 prompt 供断言 */
+    /** 脚本化 LLM 桩：按队列依次返回预制响应，并记录每次调用的完整消息列表供断言 */
     static class StubChatClient implements LlmChatClient {
         private final Queue<String> responses = new ArrayDeque<>();
-        private final List<String> systemPrompts = new ArrayList<>();
-        private final List<String> userMessages = new ArrayList<>();
+        private final List<List<ChatMessage>> calls = new ArrayList<>();
 
         StubChatClient(String... scripted) {
             responses.addAll(List.of(scripted));
         }
 
         @Override
-        public String chat(String systemPrompt, String userMessage) {
-            systemPrompts.add(systemPrompt);
-            userMessages.add(userMessage);
+        public String chat(List<ChatMessage> messages) {
+            calls.add(List.copyOf(messages));
             String r = responses.poll();
             if (r == null) {
                 throw new IllegalStateException("测试脚本耗尽：LLM 被多调了一次（重试次数口径有误）");
@@ -77,7 +79,18 @@ class StructuredChatClientTest {
         }
 
         int callCount() {
-            return systemPrompts.size();
+            return calls.size();
+        }
+
+        /** 第 n 次调用（0 起）的消息列表 */
+        List<ChatMessage> call(int n) {
+            return calls.get(n);
+        }
+
+        /** 第 n 次调用的最后一条消息（重试场景即修正要求轮） */
+        ChatMessage lastMessageOf(int n) {
+            List<ChatMessage> msgs = calls.get(n);
+            return msgs.get(msgs.size() - 1);
         }
     }
 
@@ -86,7 +99,6 @@ class StructuredChatClientTest {
         System.out.println("===== 场景：模型一次输出合格，直接通过 =====");
         StubChatClient stub = new StubChatClient(
                 "{\"poiIds\": [\"poi_001\", \"poi_002\"], \"days\": 3, \"reason\": \"经典路线\"}");
-        System.out.println("模型返回: " + stub.callCount() + " 次调用前已预制 1 条合格响应");
 
         CandidatePick pick = new StructuredChatClient(stub).chatStructured(SYSTEM, USER, spec());
 
@@ -94,29 +106,43 @@ class StructuredChatClientTest {
         assertEquals(List.of("poi_001", "poi_002"), pick.poiIds());
         assertEquals(3, pick.days());
         assertEquals(1, stub.callCount(), "一次合格不应重试");
-        assertTrue(stub.systemPrompts.get(0).contains("【输出契约】") && stub.systemPrompts.get(0).contains("\"poiIds\""),
-                "system prompt 应注入 JSON Schema 输出契约（同源两用）");
-        assertFalse(stub.userMessages.get(0).contains("【修正要求】"), "首次调用不应带修正反馈");
-        System.out.println("断言通过: Schema 已注入 prompt；输出形状与 ID 均合法；调用 1 次");
+
+        List<ChatMessage> firstCall = stub.call(0);
+        assertEquals(2, firstCall.size(), "首次调用应为 system + user 两轮");
+        assertEquals(ChatMessage.Role.SYSTEM, firstCall.get(0).role());
+        assertTrue(firstCall.get(0).content().contains("【输出契约】") && firstCall.get(0).content().contains("\"poiIds\""),
+                "system 消息应注入 JSON Schema 输出契约（同源两用）");
+        assertEquals(ChatMessage.Role.USER, firstCall.get(1).role());
+        assertEquals(USER, firstCall.get(1).content(), "首次 user 消息应为原始输入，不带修正反馈");
+        System.out.println("断言通过: Schema 已注入 system；消息=[system, user]；输出形状与 ID 均合法；调用 1 次");
     }
 
     @Test
-    void 非法JSON_反馈重试后成功() {
-        System.out.println("===== 场景：模型首次返回闲聊文本（非法 JSON），反馈重试后自我修正 =====");
+    void 非法JSON_以对话轮次回填重试后成功() {
+        System.out.println("===== 场景：模型首次返回闲聊文本（非法 JSON），错误轮+修正轮回填后自我修正 =====");
+        String badOutput = "好的，为您推荐灵隐寺和西湖，三天行程非常充实！";
         StubChatClient stub = new StubChatClient(
-                "好的，为您推荐灵隐寺和西湖，三天行程非常充实！",
+                badOutput,
                 "{\"poiIds\": [\"poi_001\", \"poi_002\"], \"days\": 3}");
-        System.out.println("第 1 次模型返回(非法): 好的，为您推荐灵隐寺和西湖……");
+        System.out.println("第 1 次模型返回(非法): " + badOutput);
 
         CandidatePick pick = new StructuredChatClient(stub).chatStructured(SYSTEM, USER, spec());
 
-        System.out.println("第 2 次模型返回(修正): " + stub.userMessages.get(1).split("【修正要求】")[1].trim().lines().findFirst().orElse(""));
+        List<ChatMessage> retryCall = stub.call(1);
+        System.out.println("第 2 次调用消息序列: " + retryCall.stream().map(m -> m.role().name()).toList());
+        System.out.println("修正轮内容首行: " + stub.lastMessageOf(1).content().lines().findFirst().orElse(""));
         System.out.println("最终输出: poiIds=" + pick.poiIds());
+
         assertEquals(2, stub.callCount());
-        String feedback = stub.userMessages.get(1);
-        assertTrue(feedback.contains("【修正要求】") && feedback.contains("不是合法 JSON"),
-                "重试请求应携带解析失败的具体原因反馈给模型: " + feedback);
-        System.out.println("断言通过: 触发 1 次反馈重试，反馈含「不是合法 JSON」，修正后通过");
+        assertEquals(4, retryCall.size(), "重试调用应为 [system, user, assistant(错误轮), user(修正轮)] 四轮");
+        assertEquals(List.of(ChatMessage.Role.SYSTEM, ChatMessage.Role.USER,
+                ChatMessage.Role.ASSISTANT, ChatMessage.Role.USER),
+                retryCall.stream().map(ChatMessage::role).toList());
+        assertEquals(badOutput, retryCall.get(2).content(), "assistant 轮应原样回填模型的错误输出，供其对照自我修正");
+        assertTrue(stub.lastMessageOf(1).content().contains("【修正要求】")
+                        && stub.lastMessageOf(1).content().contains("不是合法 JSON"),
+                "修正轮应携带解析失败的具体原因");
+        System.out.println("断言通过: 错误输出以 assistant 轮回填，修正要求以 user 轮追加，模型自我修正后通过");
     }
 
     @Test
@@ -131,7 +157,8 @@ class StructuredChatClientTest {
         assertEquals(3, stub.callCount(), "首次 + 2 次重试 = 3 次调用后耗尽");
         assertFalse(e.isRetryable(), "内容持续不合格属不可重试失败（区别于传输层 429/5xx）");
         assertEquals(400004, e.getCode(), "应归一化为外部服务-LLM 错误码");
-        System.out.println("断言通过: 调用 3 次后抛 400004 且 retryable=false");
+        assertEquals(6, stub.call(2).size(), "第 3 次调用消息应累积为 6 轮（2 初始 + 2×错误/修正）");
+        System.out.println("断言通过: 调用 3 次后抛 400004 且 retryable=false；对话历史随重试正确累积");
     }
 
     @Test
@@ -144,11 +171,11 @@ class StructuredChatClientTest {
 
         CandidatePick pick = new StructuredChatClient(stub).chatStructured(SYSTEM, USER, spec());
 
-        System.out.println("第 2 次重试反馈片段: " + stub.userMessages.get(1).lines()
+        System.out.println("修正轮含 days 的行: " + stub.lastMessageOf(1).content().lines()
                 .filter(l -> l.contains("days")).findFirst().orElse("(未找到)"));
         System.out.println("最终输出: poiIds=" + pick.poiIds() + " days=" + pick.days());
         assertEquals(2, stub.callCount());
-        assertTrue(stub.userMessages.get(1).contains("days"), "反馈应指明缺失字段名 days");
+        assertTrue(stub.lastMessageOf(1).content().contains("days"), "修正轮应指明缺失字段名 days");
         assertEquals(2, pick.days());
         System.out.println("断言通过: 合法 JSON 但缺字段被本地 Schema 校验拦截（response_format 管不住的情形）");
     }
@@ -162,11 +189,12 @@ class StructuredChatClientTest {
 
         CandidatePick pick = new StructuredChatClient(stub).chatStructured(SYSTEM, USER, spec());
 
-        System.out.println("重试反馈片段: " + stub.userMessages.get(1).lines()
+        System.out.println("修正轮含 days 的行: " + stub.lastMessageOf(1).content().lines()
                 .filter(l -> l.contains("days")).findFirst().orElse("(未找到)"));
         assertEquals(3, pick.days());
-        assertTrue(stub.userMessages.get(1).contains("days") && stub.userMessages.get(1).contains("integer"),
-                "反馈应说明 days 应为 integer");
+        assertTrue(stub.lastMessageOf(1).content().contains("days")
+                        && stub.lastMessageOf(1).content().contains("integer"),
+                "修正轮应说明 days 应为 integer");
         System.out.println("断言通过: 类型错误被拦截并反馈，修正后通过");
     }
 
@@ -180,12 +208,13 @@ class StructuredChatClientTest {
 
         CandidatePick pick = new StructuredChatClient(stub).chatStructured(SYSTEM, USER, spec());
 
-        System.out.println("第 2 次重试反馈: " + stub.userMessages.get(1).lines()
+        System.out.println("修正轮含违规 ID 的行: " + stub.lastMessageOf(1).content().lines()
                 .filter(l -> l.contains("poi_9527")).findFirst().orElse("(未找到)"));
         System.out.println("最终输出: poiIds=" + pick.poiIds());
         assertEquals(2, stub.callCount());
-        assertTrue(stub.userMessages.get(1).contains("poi_9527") && stub.userMessages.get(1).contains("清单外 ID"),
-                "反馈应点名违规 ID 并说明只允许清单内 ID");
+        assertTrue(stub.lastMessageOf(1).content().contains("poi_9527")
+                        && stub.lastMessageOf(1).content().contains("清单外 ID"),
+                "修正轮应点名违规 ID 并说明只允许清单内 ID");
         assertTrue(WHITELIST.containsAll(pick.poiIds()), "成功结果中的 ID 必须全部在白名单内");
         System.out.println("断言通过: 幻觉 ID 被拒绝且反馈点名，修正后输出 ID 全部合法");
     }
