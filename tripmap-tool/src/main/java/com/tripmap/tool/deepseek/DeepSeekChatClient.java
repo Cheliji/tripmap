@@ -23,8 +23,9 @@ import java.util.concurrent.ThreadLocalRandom;
  * <p>{@code POST {baseUrl}/chat/completions}（OpenAI 兼容协议），Bearer 鉴权；
  * 强制 {@code response_format={"type":"json_object"}} 约束 JSON 输出。</p>
  *
- * <p>本类是"薄客户端"：M3 任务 3.1.1 的统一 ChatClient 封装就绪后合并对齐，
- * 两侧（tripmap-poi 功能二与运行时节点）先行复用本实现。</p>
+ * <p>本类是传输层薄客户端：运行时统一 ChatClient 抽象（M3 任务 3.1.1，
+ * tripmap-graph 的 {@code LlmChatClient}）由适配类委托本类复用传输能力；
+ * tripmap-poi 功能二离线直用本类。</p>
  *
  * <p>重试：仅 429/5xx/408 与网络异常指数退避重试，其余 4xx 不重试
  * （传输层重试不违反"每条 POI = 1 次 LLM 调用"的逻辑口径，§4.2）。</p>

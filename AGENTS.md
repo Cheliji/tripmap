@@ -60,7 +60,7 @@ tripmap/
 ├── tripmap-poi/               # 离线 POI 数据加工（零 Spring 脚本：采集/增强/入库，不参与运行时）
 │   └── src/main/java/.../poi/{collect,enrich,importdb,excel,util}
 ├── tripmap-graph/             # 编排层：ChatClient 封装、StateGraph 定义、各节点实现、评测与回退
-│   └── src/main/java/.../graph/{node,edge,state,eval}
+│   └── src/main/java/.../graph/{llm,node,edge,state,eval}
 ├── tripmap-server/            # 接入层：controller、SSE、全局配置、启动类
 │   └── src/main/java/.../server/{controller,config}
 ├── tripmap-front/             # Vue 3 前端（独立 npm 工程，不参与 Maven 构建）
