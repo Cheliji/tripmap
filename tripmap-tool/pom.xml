@@ -10,7 +10,7 @@
         <version>0.0.1-SNAPSHOT</version>
     </parent>
 
-    <!-- 工具层：六个工具 + 外部 API 客户端（高德/天气/搜索/LLM 适配） -->
+    <!-- 工具层：六个工具 + 外部 API 客户端（高德/天气/搜索；LLM 对话 ChatClient 已下沉 tripmap-common） -->
     <artifactId>tripmap-tool</artifactId>
     <packaging>jar</packaging>
 

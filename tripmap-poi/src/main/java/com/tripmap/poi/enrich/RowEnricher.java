@@ -1,9 +1,10 @@
 package com.tripmap.poi.enrich;
 
 import com.tripmap.common.constant.PoiTagVocab;
+import com.tripmap.common.llm.ChatClient;
+import com.tripmap.common.llm.ChatContext;
 import com.tripmap.poi.excel.EnrichedPoiExcelRow;
 import com.tripmap.poi.excel.RawPoiExcelRow;
-import com.tripmap.tool.deepseek.DeepSeekChatClient;
 import com.tripmap.tool.deepseek.DeepSeekSearchClient;
 import com.tripmap.tool.deepseek.DeepSeekSearchClient.SearchResultItem;
 import com.tripmap.tool.openhours.OpenHoursValidator;
@@ -55,20 +56,20 @@ public class RowEnricher {
     private static final String REMARK_PREFIX = "以下字段由AI联网搜索整理，可能存在时效差异：";
 
     private final DeepSeekSearchClient searchClient;
-    private final DeepSeekChatClient chatClient;
+    private final ChatClient chatClient;
     private final DistrictAdcodeMapping districtMapping;
     private final CategoryMapping categoryMapping;
     /** 素材新鲜度下限：after: 操作符取值（当天往前推一年） */
     private final LocalDate searchAfterDate;
 
-    public RowEnricher(DeepSeekSearchClient searchClient, DeepSeekChatClient chatClient,
+    public RowEnricher(DeepSeekSearchClient searchClient, ChatClient chatClient,
                        DistrictAdcodeMapping districtMapping, CategoryMapping categoryMapping) {
         this(searchClient, chatClient, districtMapping, categoryMapping,
                 LocalDate.now().minusYears(SEARCH_WITHIN_YEARS));
     }
 
     /** 测试专用：注入固定 after 日期，保证查询词可断言 */
-    RowEnricher(DeepSeekSearchClient searchClient, DeepSeekChatClient chatClient,
+    RowEnricher(DeepSeekSearchClient searchClient, ChatClient chatClient,
                 DistrictAdcodeMapping districtMapping, CategoryMapping categoryMapping,
                 LocalDate searchAfterDate) {
         this.searchClient = searchClient;
@@ -118,8 +119,8 @@ public class RowEnricher {
         // ④ LLM 结构化整理 1 次
         String llmJson;
         try {
-            llmJson = chatClient.chatJson(EnrichPromptBuilder.systemPrompt(),
-                    EnrichPromptBuilder.userMessage(raw, material));
+            llmJson = chatClient.chatText(ChatContext.of(EnrichPromptBuilder.systemPrompt(),
+                    EnrichPromptBuilder.userMessage(raw, material)));
         } catch (RuntimeException e) {
             return failed(row, "LLM", rootMessage(e));
         }

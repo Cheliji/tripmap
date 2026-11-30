@@ -1,4 +1,4 @@
-package com.tripmap.graph.llm;
+package com.tripmap.common.llm;
 
 import org.junit.jupiter.api.Test;
 

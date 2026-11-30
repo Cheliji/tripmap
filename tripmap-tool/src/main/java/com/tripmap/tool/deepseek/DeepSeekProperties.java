@@ -4,9 +4,10 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * DeepSeek 客户端配置（联网搜索 + LLM 共用，tripmap-poi功能设计说明书 §4.8）
+ * DeepSeek 联网搜索客户端配置（tripmap-poi功能设计说明书 §4.8）
  *
- * <p>api-key 一律环境变量注入（AGENTS.md 第 5 节），禁止硬编码/入库；
+ * <p>LLM 对话已迁移至 tripmap-common 的统一 ChatClient（M3 任务 3.1），
+ * 本类仅保留官方联网搜索所需配置；api-key 一律环境变量注入（AGENTS.md 第 5 节），
  * 密钥缺失时客户端构造即失败（fail-fast，与 AmapClient 同款约定）。
  * 本类零 Spring 注解，离线脚本直接 new 使用；运行时装配由上层自行绑定。</p>
  *
@@ -23,17 +24,11 @@ public class DeepSeekProperties {
     /** DeepSeek 域名（联调/打桩可覆盖，默认官方域名） */
     private String baseUrl = "https://api.deepseek.com";
 
-    /** 对话模型（flash 档位，DeepSeek 官方模型名） */
-    private String chatModel = "deepseek-chat";
-
     /** 连接超时（毫秒） */
     private int connectTimeoutMs = 3000;
 
     /** 联网搜索读取超时（毫秒，§4.8 建议 10s） */
     private int searchReadTimeoutMs = 10000;
-
-    /** LLM 读取超时（毫秒，结构化整理单次调用上限） */
-    private int chatReadTimeoutMs = 60000;
 
     /** 最大重试次数（指数退避，不含首次调用）。0 表示不重试 */
     private int maxRetries = 2;
@@ -46,7 +41,4 @@ public class DeepSeekProperties {
 
     /** 联网搜索单次返回条数（官方上限 50，§4.8 取 10） */
     private int searchCount = 10;
-
-    /** LLM 结构化整理温度（低温度保证抽取稳定） */
-    private double chatTemperature = 0.2;
 }

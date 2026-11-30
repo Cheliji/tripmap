@@ -1,7 +1,6 @@
-package com.tripmap.graph.llm;
+package com.tripmap.common.llm;
 
 import com.tripmap.common.exception.ExternalApiException;
-import com.tripmap.common.llm.ChatMessage;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayDeque;
@@ -15,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 结构化输出封装单测（M3 任务 3.1.3）
+ * 结构化输出封装单测（M3 任务 3.1.3）。
  *
  * <p>覆盖任务要求的三类异常路径：<b>非法 JSON、字段缺失、清单外 ID</b>，
  * 外加成功路径与 Markdown 围栏兼容。全部用脚本化桩 {@link StubChatClient}
@@ -23,13 +22,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>重试反馈以对话轮次回填（assistant 错误轮 + user 修正轮），
  * 用例同时断言消息序列结构（角色顺序、错误输出原样回填）。</p>
- *
- * <p>按 AGENTS.md 测试定规：每个用例 System.out 打印场景/输入/中间反馈/最终输出，
- * console 输出可直接当演示看。</p>
  */
 class StructuredChatClientTest {
 
-    /** 示例输出契约（模拟候选筛选节点：选景点 + 天数 + 理由） */
     private static final String SCHEMA = """
             {
               "type": "object",
@@ -59,8 +54,8 @@ class StructuredChatClientTest {
                 .build();
     }
 
-    /** 脚本化 LLM 桩：按队列依次返回预制响应，并记录每次调用的完整消息列表供断言 */
-    static class StubChatClient implements LlmChatClient {
+    /** 脚本化 LLM 桩：按队列依次返回预制响应，并记录每次调用的消息快照供断言 */
+    static class StubChatClient implements ChatClient {
         private final Queue<String> responses = new ArrayDeque<>();
         private final List<List<ChatMessage>> calls = new ArrayList<>();
 
@@ -69,20 +64,31 @@ class StructuredChatClientTest {
         }
 
         @Override
-        public String chat(List<ChatMessage> messages) {
-            calls.add(List.copyOf(messages));
+        public ChatResponse chat(ChatContext context) {
+            // 调用时快照：上下文对象是活的（后续轮次会追加），断言需固定住当次状态
+            calls.add(context.messages());
             String r = responses.poll();
             if (r == null) {
                 throw new IllegalStateException("测试脚本耗尽：LLM 被多调了一次（重试次数口径有误）");
             }
-            return r;
+            return new ChatResponse(r, "stub", "stub-model");
+        }
+
+        @Override
+        public String supplier() {
+            return "stub";
+        }
+
+        @Override
+        public String model() {
+            return "stub-model";
         }
 
         int callCount() {
             return calls.size();
         }
 
-        /** 第 n 次调用（0 起）的消息列表 */
+        /** 第 n 次调用（0 起）的消息列表快照 */
         List<ChatMessage> call(int n) {
             return calls.get(n);
         }
@@ -177,7 +183,7 @@ class StructuredChatClientTest {
         assertEquals(2, stub.callCount());
         assertTrue(stub.lastMessageOf(1).content().contains("days"), "修正轮应指明缺失字段名 days");
         assertEquals(2, pick.days());
-        System.out.println("断言通过: 合法 JSON 但缺字段被本地 Schema 校验拦截（response_format 管不住的情形）");
+        System.out.println("断言通过: 合法 JSON 但缺字段被本地 Schema 校验拦截");
     }
 
     @Test
@@ -233,7 +239,7 @@ class StructuredChatClientTest {
         System.out.println("最终异常: " + e.getMessage() + "（幻觉 ID poi_9527 未出现在任何成功返回中）");
         assertEquals(3, stub.callCount());
         assertEquals(400004, e.getCode());
-        System.out.println("断言通过: 幻觉事实零放行（AGENTS.md「事实全部来自工具」输出侧强制点）");
+        System.out.println("断言通过: 幻觉事实零放行（「事实全部来自工具」输出侧强制点）");
     }
 
     @Test

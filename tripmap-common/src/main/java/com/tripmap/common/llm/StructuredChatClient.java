@@ -1,4 +1,4 @@
-package com.tripmap.graph.llm;
+package com.tripmap.common.llm;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -8,53 +8,44 @@ import com.networknt.schema.JsonSchemaFactory;
 import com.networknt.schema.SpecVersion;
 import com.networknt.schema.ValidationMessage;
 import com.tripmap.common.exception.ExternalApiException;
-import com.tripmap.common.llm.ChatMessage;
 import com.tripmap.common.result.ResultCode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 统一结构化输出封装（M3 任务 3.1.2，设计说明书 §6.3「约束与校验」）
+ * 统一结构化输出封装（M3 任务 3.1.2）。
  *
- * <p>在 {@link LlmChatClient} 之上叠加"让模型输出变成可信 Java 对象"的全过程：</p>
+ * <p>在 {@link ChatClient} 之上叠加"让模型输出变成可信 Java 对象"的全过程：</p>
  * <ol>
  *   <li><b>JSON Schema 约束</b>：Schema 同源两用——注入 prompt 收窄模型自由度（请求侧），
  *       本地校验器机器裁决（解析侧）。本地校验是最终裁决：传输层的
- *       {@code response_format=json_object} 只保证"是合法 JSON"，不保证字段齐全/
- *       类型正确/枚举合法；</li>
+ *       {@code response_format=json_object} 只保证"是合法 JSON"，不保证字段齐全/类型正确；</li>
  *   <li><b>解析失败重试</b>：非法 JSON / Schema 违规 / 反序列化失败，均把"具体哪错了"
  *       以对话轮次回填（assistant 错误输出 + user 修正要求），模型对照自己说错的话
- *       自我修正（局部修复，不整轮重跑，AGENTS.md 第 1 节），最多重试
- *       {@code spec.maxRetries} 次。与传输层重试（429/5xx）是两个独立维度，
- *       互不混用计数；</li>
+ *       自我修正（局部修复，不整轮重跑），最多重试 {@code spec.maxRetries} 次。
+ *       与传输层重试（429/5xx）是两个独立维度，互不混用计数；</li>
  *   <li><b>ID 回库校验</b>：清单外 ID（幻觉引用）视为校验失败，同样走反馈重试；
  *       重试耗尽即拒绝——幻觉事实绝不放行下游。</li>
  * </ol>
  *
- * <p>职责边界：本类只保证"形状正确、引用合法"，不判断内容合理性
- * （那是 M5 评测双保险的职责，不在此处越界）。</p>
+ * <p>职责边界：本类只保证"形状正确、引用合法"，不判断内容合理性（那是评测的职责）。</p>
  */
 public class StructuredChatClient {
 
     private static final Logger log = LoggerFactory.getLogger(StructuredChatClient.class);
 
-    /** 本层不感知具体供应商（由 LlmChatClient 适配决定），日志/异常中供应商统一记为 LLM */
-    private static final String SUPPLIER = "LLM";
-
-    private final LlmChatClient chatClient;
+    private final ChatClient chatClient;
     private final ObjectMapper objectMapper;
     private final JsonSchemaFactory schemaFactory;
 
-    public StructuredChatClient(LlmChatClient chatClient) {
+    public StructuredChatClient(ChatClient chatClient) {
         this(chatClient, new ObjectMapper());
     }
 
-    public StructuredChatClient(LlmChatClient chatClient, ObjectMapper objectMapper) {
+    public StructuredChatClient(ChatClient chatClient, ObjectMapper objectMapper) {
         this.chatClient = chatClient;
         this.objectMapper = objectMapper;
         this.schemaFactory = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012);
@@ -78,15 +69,13 @@ public class StructuredChatClient {
                 + "\n\n【输出契约】你的回复有且仅有一个 JSON 对象，不要输出任何解释文字或 Markdown 代码围栏，"
                 + "严格遵守以下 JSON Schema：\n" + spec.getJsonSchema();
 
-        // 对话历史随重试增长：assistant 错误轮 + user 修正轮依次回填，模型对照自己的错误自我修正
-        List<ChatMessage> messages = new ArrayList<>();
-        messages.add(ChatMessage.system(contractPrompt));
-        messages.add(ChatMessage.user(userMessage));
+        // 对话历史随重试增长：assistant 错误轮 + user 修正轮依次追加，模型对照自己的错误自我修正
+        ChatContext context = ChatContext.of(contractPrompt, userMessage);
 
         String feedback = null;
         int maxAttempts = spec.getMaxRetries() + 1;
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-            String raw = chatClient.chat(List.copyOf(messages));
+            String raw = chatClient.chatText(context);
             try {
                 T value = parseValidateAndCheck(raw, schema, spec);
                 if (attempt > 1) {
@@ -96,13 +85,13 @@ public class StructuredChatClient {
             } catch (OutputRejectedException e) {
                 log.warn("LLM 结构化输出第 {}/{} 次未通过校验：{}", attempt, maxAttempts, e.getMessage());
                 feedback = e.getMessage();
-                messages.add(ChatMessage.assistant(raw));
-                messages.add(ChatMessage.user("【修正要求】你上一次的输出未通过校验，请逐项修正后重新输出：\n" + feedback));
+                context.assistant(raw)
+                        .user("【修正要求】你上一次的输出未通过校验，请逐项修正后重新输出：\n" + feedback);
             }
         }
         log.error("LLM 结构化输出连续 {} 次未通过校验，拒绝放行。最后原因：{}", maxAttempts, feedback);
         throw new ExternalApiException(ResultCode.EXTERNAL_LLM.getCode(),
-                "LLM 结构化输出连续 " + maxAttempts + " 次未通过校验", SUPPLIER, false);
+                "LLM 结构化输出连续 " + maxAttempts + " 次未通过校验", chatClient.supplier(), false);
     }
 
     /** 解析 → Schema 机器裁决 → 反序列化 → ID 回库校验；任一失败抛 OutputRejectedException 携带可反馈原因 */
@@ -125,7 +114,7 @@ public class StructuredChatClient {
         }
 
         if (spec.getIdExtractor() != null && spec.getIdWhitelist() != null) {
-            List<String> offenders = IdWhitelistValidator.findOffenders(
+            java.util.List<String> offenders = IdWhitelistValidator.findOffenders(
                     spec.getIdExtractor().apply(value), spec.getIdWhitelist());
             if (!offenders.isEmpty()) {
                 throw new OutputRejectedException("以下 ID 不在候选清单内（清单外 ID 直接拒绝）："

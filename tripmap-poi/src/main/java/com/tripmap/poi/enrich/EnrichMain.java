@@ -1,9 +1,11 @@
 package com.tripmap.poi.enrich;
 
 import com.alibaba.excel.EasyExcel;
+import com.tripmap.common.llm.ChatClient;
+import com.tripmap.common.llm.LlmSupplierConfig;
+import com.tripmap.common.llm.OpenAiCompatibleChatClient;
 import com.tripmap.poi.excel.EnrichedPoiExcelRow;
 import com.tripmap.poi.excel.RawPoiExcelRow;
-import com.tripmap.tool.deepseek.DeepSeekChatClient;
 import com.tripmap.tool.deepseek.DeepSeekProperties;
 import com.tripmap.tool.deepseek.DeepSeekSearchClient;
 import org.slf4j.Logger;
@@ -83,17 +85,22 @@ public class EnrichMain {
         if (StringUtils.hasText(baseUrlEnv)) {
             properties.setBaseUrl(baseUrlEnv.trim());
         }
-        String modelEnv = System.getenv("DEEPSEEK_MODEL");
-        if (StringUtils.hasText(modelEnv)) {
-            properties.setChatModel(modelEnv.trim());
+        String chatModel = System.getenv("DEEPSEEK_MODEL");
+        if (!StringUtils.hasText(chatModel)) {
+            chatModel = "deepseek-chat";
         }
 
         RowEnricher enricher;
         try {
             DeepSeekSearchClient searchClient =
                     new DeepSeekSearchClient(DeepSeekSearchClient.buildRestClient(properties), properties);
-            DeepSeekChatClient chatClient =
-                    new DeepSeekChatClient(DeepSeekChatClient.buildRestClient(properties), properties);
+            // LLM 统一走 tripmap-common 的 ChatClient（M3 任务 3.1）：离线脚本单候选直连 DeepSeek
+            ChatClient chatClient = new OpenAiCompatibleChatClient(LlmSupplierConfig.builder()
+                    .supplier("DeepSeek")
+                    .apiKey(properties.getApiKey())
+                    .baseUrl(properties.getBaseUrl())
+                    .model(chatModel.trim())
+                    .build());
             enricher = new RowEnricher(searchClient, chatClient,
                     DistrictAdcodeMapping.loadDefault(), CategoryMapping.loadDefault());
         } catch (IllegalStateException | java.io.UncheckedIOException e) {

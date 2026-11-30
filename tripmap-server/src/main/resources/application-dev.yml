@@ -21,8 +21,9 @@ spring:
       password: ${REDIS_PASSWORD:}
       database: 0
 
-# LLM 供应商配置：统一 ChatClient 封装按 provider 取值装配（设计说明书 295 行）
-# 先跑通一家，供应商可平滑切换；密钥缺失时启动即失败，避免运行期才暴露
+# LLM 统一 ChatClient 凭证：api-key 一律环境变量注入（AGENTS.md 第 5 节）；
+# 降级链/超时/重试等默认值见 application.yml 的 tripmap.llm 段
+# 供应商缺密钥时自动从降级链跳过；全部缺失则启动即失败
 tripmap:
   amap:
     # 高德 Web 服务 API Key：环境变量注入，禁止入库（AGENTS.md 第 5 节）；缺省留空，装配时启动失败
@@ -32,15 +33,11 @@ tripmap:
     api-host: ${QWEATHER_API_HOST:}
     api-key: ${QWEATHER_API_KEY:}
   deepseek:
-    # DeepSeek API Key：环境变量注入，禁止入库（AGENTS.md 第 5 节）；缺省留空，装配时启动失败
+    # DeepSeek 联网搜索 API Key：环境变量注入，禁止入库；缺省留空，装配时启动失败
     api-key: ${DEEPSEEK_API_KEY:}
   llm:
-    provider: ${LLM_PROVIDER:deepseek}
-    deepseek:
-      api-key: ${DEEPSEEK_API_KEY:}
-      base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
-      model: ${DEEPSEEK_MODEL:deepseek-chat}
-    siliconflow:
-      api-key: ${SILICONFLOW_API_KEY:}
-      base-url: ${SILICONFLOW_BASE_URL:https://api.siliconflow.cn}
-      model: ${SILICONFLOW_MODEL:}
+    providers:
+      deepseek:
+        api-key: ${DEEPSEEK_API_KEY:}
+      siliconflow:
+        api-key: ${SILICONFLOW_API_KEY:}

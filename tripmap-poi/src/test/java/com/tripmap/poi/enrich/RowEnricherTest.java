@@ -1,10 +1,11 @@
-package com.tripmap.poi.enrich;
+﻿package com.tripmap.poi.enrich;
 
 import com.tripmap.common.exception.ExternalApiException;
+import com.tripmap.common.llm.ChatClient;
+import com.tripmap.common.llm.ChatContext;
 import com.tripmap.common.result.ResultCode;
 import com.tripmap.poi.excel.EnrichedPoiExcelRow;
 import com.tripmap.poi.excel.RawPoiExcelRow;
-import com.tripmap.tool.deepseek.DeepSeekChatClient;
 import com.tripmap.tool.deepseek.DeepSeekSearchClient;
 import com.tripmap.tool.deepseek.DeepSeekSearchClient.SearchResultItem;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +17,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -31,7 +33,7 @@ import static org.mockito.Mockito.when;
 class RowEnricherTest {
 
     private DeepSeekSearchClient searchClient;
-    private DeepSeekChatClient chatClient;
+    private ChatClient chatClient;
     private RowEnricher enricher;
 
     private static final String VALID_LLM_JSON = """
@@ -46,7 +48,7 @@ class RowEnricherTest {
     @BeforeEach
     void setUp() {
         searchClient = mock(DeepSeekSearchClient.class);
-        chatClient = mock(DeepSeekChatClient.class);
+        chatClient = mock(ChatClient.class);
         // 注入固定 after 日期，保证查询词可断言
         enricher = new RowEnricher(searchClient, chatClient,
                 DistrictAdcodeMapping.loadDefault(), CategoryMapping.loadDefault(),
@@ -72,7 +74,7 @@ class RowEnricherTest {
     @Test
     void 成功路径字段全部组装() {
         stubSearchWithMaterial();
-        when(chatClient.chatJson(anyString(), anyString())).thenReturn(VALID_LLM_JSON);
+        when(chatClient.chatText(any(ChatContext.class))).thenReturn(VALID_LLM_JSON);
 
         RowEnricher.RowOutcome outcome = enricher.enrich(rawRow());
 
@@ -98,7 +100,7 @@ class RowEnricherTest {
     @Test
     void remark只列出实际生成的字段() {
         stubSearchWithMaterial();
-        when(chatClient.chatJson(anyString(), anyString())).thenReturn(
+        when(chatClient.chatText(any(ChatContext.class))).thenReturn(
                 "{\"summary\": \"只有概述\", \"tags\": [], \"open_hours\": null}");
 
         RowEnricher.RowOutcome outcome = enricher.enrich(rawRow());
@@ -123,7 +125,7 @@ class RowEnricherTest {
     @Test
     void LLM失败行保留映射与已取得的搜索素材() {
         stubSearchWithMaterial();
-        when(chatClient.chatJson(anyString(), anyString()))
+        when(chatClient.chatText(any(ChatContext.class)))
                 .thenThrow(new ExternalApiException(ResultCode.EXTERNAL_LLM, "DeepSeek", true));
 
         RowEnricher.RowOutcome outcome = enricher.enrich(rawRow());
@@ -140,17 +142,18 @@ class RowEnricherTest {
     @Test
     void 组合查询口径为名称加城市加固定后缀加近一年过滤() {
         stubSearchWithMaterial();
-        when(chatClient.chatJson(anyString(), anyString())).thenReturn(VALID_LLM_JSON);
+        when(chatClient.chatText(any(ChatContext.class))).thenReturn(VALID_LLM_JSON);
         enricher.enrich(rawRow());
 
         ArgumentCaptor<String> queryCaptor = ArgumentCaptor.forClass(String.class);
         verify(searchClient).search(queryCaptor.capture());
         assertEquals("花港观鱼 杭州市 开放时间 门票 游玩攻略 after:2025-11-06", queryCaptor.getValue());
 
-        ArgumentCaptor<String> userCaptor = ArgumentCaptor.forClass(String.class);
-        verify(chatClient).chatJson(anyString(), userCaptor.capture());
-        assertTrue(userCaptor.getValue().contains("花港观鱼"), "用户消息应含高德字段");
-        assertTrue(userCaptor.getValue().contains("[1] 官网"), "用户消息应含编号素材");
+        ArgumentCaptor<ChatContext> contextCaptor = ArgumentCaptor.forClass(ChatContext.class);
+        verify(chatClient).chatText(contextCaptor.capture());
+        String userMessage = contextCaptor.getValue().messages().get(1).content();
+        assertTrue(userMessage.contains("花港观鱼"), "用户消息应含高德字段");
+        assertTrue(userMessage.contains("[1] 官网"), "用户消息应含编号素材");
     }
 
     @Test
@@ -158,7 +161,7 @@ class RowEnricherTest {
         RawPoiExcelRow raw = rawRow();
         raw.setName("名字".repeat(60)); // 60*2=120 字符，超出 128 上限
         stubSearchWithMaterial();
-        when(chatClient.chatJson(anyString(), anyString())).thenReturn(VALID_LLM_JSON);
+        when(chatClient.chatText(any(ChatContext.class))).thenReturn(VALID_LLM_JSON);
         enricher.enrich(raw);
 
         ArgumentCaptor<String> queryCaptor = ArgumentCaptor.forClass(String.class);
@@ -175,7 +178,7 @@ class RowEnricherTest {
         raw.setAdname("不存在的区");
         raw.setTypecode("990000");
         stubSearchWithMaterial();
-        when(chatClient.chatJson(anyString(), anyString())).thenReturn(VALID_LLM_JSON);
+        when(chatClient.chatText(any(ChatContext.class))).thenReturn(VALID_LLM_JSON);
 
         RowEnricher.RowOutcome outcome = enricher.enrich(raw);
 
@@ -199,7 +202,7 @@ class RowEnricherTest {
     @Test
     void LLM调用失败标FAILED步骤LLM() {
         stubSearchWithMaterial();
-        when(chatClient.chatJson(anyString(), anyString()))
+        when(chatClient.chatText(any(ChatContext.class)))
                 .thenThrow(new ExternalApiException(ResultCode.EXTERNAL_LLM, "DeepSeek", true));
 
         RowEnricher.RowOutcome outcome = enricher.enrich(rawRow());
@@ -211,7 +214,7 @@ class RowEnricherTest {
     @Test
     void LLM输出解析失败标FAILED步骤LLM() {
         stubSearchWithMaterial();
-        when(chatClient.chatJson(anyString(), anyString())).thenReturn("not-json");
+        when(chatClient.chatText(any(ChatContext.class))).thenReturn("not-json");
 
         RowEnricher.RowOutcome outcome = enricher.enrich(rawRow());
 
@@ -222,7 +225,7 @@ class RowEnricherTest {
     @Test
     void tags越界受控词表标FAILED步骤VALIDATE() {
         stubSearchWithMaterial();
-        when(chatClient.chatJson(anyString(), anyString())).thenReturn(
+        when(chatClient.chatText(any(ChatContext.class))).thenReturn(
                 "{\"summary\": \"s\", \"tags\": [\"绝美\"], \"open_hours\": null}");
 
         RowEnricher.RowOutcome outcome = enricher.enrich(rawRow());
@@ -235,7 +238,7 @@ class RowEnricherTest {
     @Test
     void open_hours半成品JSON标FAILED不落盘() {
         stubSearchWithMaterial();
-        when(chatClient.chatJson(anyString(), anyString())).thenReturn(
+        when(chatClient.chatText(any(ChatContext.class))).thenReturn(
                 "{\"summary\": \"s\", \"tags\": [], \"open_hours\": {\"mon\": [{\"open\": \"9点\"}]}}");
 
         RowEnricher.RowOutcome outcome = enricher.enrich(rawRow());
@@ -248,7 +251,7 @@ class RowEnricherTest {
     @Test
     void 搜索无素材时open_hours参考高德底稿判SUCCESS() {
         when(searchClient.search(anyString())).thenReturn(List.of()); // 搜索成功但无结果
-        when(chatClient.chatJson(anyString(), anyString())).thenReturn(VALID_LLM_JSON);
+        when(chatClient.chatText(any(ChatContext.class))).thenReturn(VALID_LLM_JSON);
 
         RowEnricher.RowOutcome outcome = enricher.enrich(rawRow());
 
@@ -260,7 +263,7 @@ class RowEnricherTest {
     @Test
     void suggest_duration超出720标FAILED() {
         stubSearchWithMaterial();
-        when(chatClient.chatJson(anyString(), anyString())).thenReturn(
+        when(chatClient.chatText(any(ChatContext.class))).thenReturn(
                 "{\"summary\": \"s\", \"tags\": [], \"open_hours\": null, \"suggest_duration\": 1440}");
 
         RowEnricher.RowOutcome outcome = enricher.enrich(rawRow());
