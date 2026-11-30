@@ -43,6 +43,10 @@
              注：9.14 与 JDK 17.0.1（Windows）存在原生库不兼容（msvcp140.dll 访问冲突），
              故锁定 9.11 兼容旧 JDK，不随最新版升级（2026-11-21 验证） -->
         <ortools.version>9.11.4210</ortools.version>
+        <!-- Spring AI Alibaba Graph 编排（任务 3.2，参考文档 §1）：仅 graph-core，不引 starter 全家桶。
+             锁定 1.0.0.4：2.1.x 需 Spring Framework 7（Spring Boot 4），与项目 Spring Boot 3.3.5 不兼容；
+             1.0.0.4 依赖 spring-ai 1.0.1（Spring Framework 6.2.7），经 2026-11 方案 B 决策硬引（覆盖 6.1.x），见参考文档 §8 -->
+        <spring-ai-alibaba-graph.version>1.0.0.4</spring-ai-alibaba-graph.version>
     </properties>
 
     <dependencyManagement>
@@ -86,6 +90,12 @@
                 <groupId>com.google.ortools</groupId>
                 <artifactId>ortools-java</artifactId>
                 <version>${ortools.version}</version>
+            </dependency>
+            <!-- Spring AI Alibaba Graph 编排（任务 3.2，参考文档 §1）：仅 graph-core，不引 starter 全家桶 -->
+            <dependency>
+                <groupId>com.alibaba.cloud.ai</groupId>
+                <artifactId>spring-ai-alibaba-graph-core</artifactId>
+                <version>${spring-ai-alibaba-graph.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
