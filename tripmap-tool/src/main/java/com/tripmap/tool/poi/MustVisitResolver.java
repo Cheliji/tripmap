@@ -1,4 +1,4 @@
-package com.tripmap.graph.node.candidate;
+package com.tripmap.tool.poi;
 
 import com.tripmap.dal.entity.PoiEntity;
 
@@ -11,14 +11,11 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * 必去景点名称 → POI ID 解析（任务 3.5 前置，设计说明书 §12）。
+ * 必去景点名称 → POI ID 解析（任务 2.2.2 前置，设计说明书 §12）。
  *
- * <p>背景 Schema 只存用户原话名称（{@code mustVisitSpots}），候选筛选节点在本地 POI 库
- * 内按名称解析为 POI ID 回填 {@code mustVisitPoiIds}，作为聚类锚点。纯函数、零 DB 依赖
- * （输入为已查询好的城市 POI 列表），便于单测。</p>
- *
- * <p>匹配口径（确定性）：先精确同名，再「名称互相包含」；多命中按 rating 降序 → id 升序
- * 取最优；无命中进入 unresolved 清单（交回对话环节，不静默丢弃）。</p>
+ * <p>检索工具按必去名称做<b>定向查询</b>（city + name 模糊匹配，只命中少量行，不扫全城），
+ * 再把命中集交给本类做「精确同名优先 → 包含匹配 → rating 降序 → id 升序」的确定性裁决，
+ * 避免编排层再发一次全城查询。纯函数、零 DB 依赖，便于单测。</p>
  */
 public final class MustVisitResolver {
 
@@ -34,16 +31,16 @@ public final class MustVisitResolver {
     /**
      * 批量解析必去景点名称。
      *
-     * @param names     用户原话名称列表（可含空白，跳过空串）
-     * @param cityPois  该城市 status=1 的 POI 全量（供名称匹配；null/空视为无库）
+     * @param names          用户原话名称列表（可含空白，跳过空串）
+     * @param nameMatchedPois 定向查询命中的 POI 集（city + name 模糊匹配结果；null/空视为无库）
      */
-    public static Resolution resolve(List<String> names, List<PoiEntity> cityPois) {
+    public static Resolution resolve(List<String> names, List<PoiEntity> nameMatchedPois) {
         Map<String, Long> resolved = new LinkedHashMap<>();
         List<String> unresolved = new ArrayList<>();
         if (names == null || names.isEmpty()) {
             return new Resolution(resolved, unresolved);
         }
-        List<PoiEntity> pois = cityPois == null ? List.of() : cityPois;
+        List<PoiEntity> pois = nameMatchedPois == null ? List.of() : nameMatchedPois;
         for (String name : names) {
             String normalized = name == null ? "" : name.trim();
             if (normalized.isEmpty()) {

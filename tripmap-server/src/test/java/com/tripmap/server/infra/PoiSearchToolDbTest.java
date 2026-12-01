@@ -94,7 +94,7 @@ class PoiSearchToolDbTest {
         System.out.printf("  标签权重 : %s%n", TAG_WEIGHTS);
         System.out.printf("  分类权重 : %s%n", CATEGORY_WEIGHTS);
         System.out.printf("  池大小=%d（库中杭州正常 POI=%d）, 池耗尽=%s, 必去冲突=%s%n",
-                out.getPoolSize(), hangzhouCount, out.isPoolExhausted(), out.getMustVisitConflictIds());
+                out.getPoolSize(), hangzhouCount, out.isPoolExhausted(), out.getMustVisitConflicts());
 
         List<PoiCandidate> candidates = out.getCandidates();
         System.out.println("  ---- 打分明细（前 3 名）----");

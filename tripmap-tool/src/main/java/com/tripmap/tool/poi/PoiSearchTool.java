@@ -36,10 +36,11 @@ import java.util.stream.Collectors;
  * {@code open_hours} 不做检索条件（仅服务 3.5.3 闭馆预检、2.6.2 时间窗剪枝、3.8.1 硬校验#3）；
  * {@code tags} 不参与 SQL 过滤（JSON 收敛原则，方言中立考量，设计说明书 §8.1）。</p>
  *
- * <p><b>必去景点</b>：输入为 ID 列表（名称→ID 解析由上游节点负责）。
+ * <p><b>必去景点</b>：输入为名称（{@code mustVisitSpots}，本工具内部做名称→ID 定向解析，
+ * 避免上游再发一次全城查询）或已解析 ID（{@code mustVisitIds}），两者合并去重。
  * 通过硬过滤的必去项钉住在输出头部（不参与排序、不受截断影响）；
- * 与硬过滤冲突（闭园/下架/超预算/超时长/库中不存在）的进入
- * {@code mustVisitConflictIds} 交回上游走对话路径，不静默丢弃。</p>
+ * 与硬过滤冲突（库中不存在/闭园/下架/超预算/超时长）的进入
+ * {@code mustVisitConflicts}（含名称与原因）交回上游走对话路径，不静默丢弃。</p>
  */
 @Component
 public class PoiSearchTool implements TripTool<PoiSearchInput, PoiSearchOutput> {
@@ -72,40 +73,34 @@ public class PoiSearchTool implements TripTool<PoiSearchInput, PoiSearchOutput> 
             throw new BizException(ResultCode.PARAM_MISSING, "缺少必填参数: city");
         }
 
-        // 1. SQL 硬过滤（NULL 放行）
+        // 1. 必去名称解析：定向查询（只命中少量行，不扫全城）+ 确定性裁决
+        List<String> names = input.getMustVisitSpots() == null ? List.of()
+                : input.getMustVisitSpots().stream().filter(n -> n != null && !n.isBlank())
+                        .map(String::trim).distinct().toList();
+        List<PoiEntity> nameMatched = names.isEmpty() ? List.of()
+                : poiMapper.selectList(buildNameQuery(names, input.getCity()));
+        MustVisitResolver.Resolution resolution = MustVisitResolver.resolve(names, nameMatched);
+
+        Set<Long> mustVisitSet = new LinkedHashSet<>();
+        if (input.getMustVisitIds() != null) {
+            mustVisitSet.addAll(input.getMustVisitIds());
+        }
+        mustVisitSet.addAll(resolution.resolved().values());
+
+        // 2. 必去冲突检测（名称未解析 + 硬过滤冲突），名称与原因直接交给上游对话
+        List<MustVisitConflict> conflicts = detectMustVisitConflicts(resolution, nameMatched, input);
+
+        // 3. SQL 硬过滤（NULL 放行）
         List<PoiEntity> pool = poiMapper.selectList(buildFilterWrapper(input));
         int poolSize = pool.size();
 
-        // 2. 权重归一化（闭集校验 + 越界截断）
+        // 4. 权重归一化（闭集校验 + 越界截断）
         Map<String, Double> tagWeights =
                 scorer.normalizeWeights(input.getTagWeights(), PoiTagVocab.ALL, "标签");
         Map<String, Double> categoryWeights =
                 scorer.normalizeWeights(input.getCategoryWeights(), PoiCategory.labels(), "分类");
 
-        // 3. 必去景点：冲突检测（通过过滤的必去项必在候选池中，只需标记钉住）
-        List<Long> mustIds = input.getMustVisitIds() == null ? List.of()
-                : input.getMustVisitIds().stream().distinct().toList();
-        List<Long> conflicts = List.of();
-        if (!mustIds.isEmpty()) {
-            Map<Long, PoiEntity> byId = poiMapper.selectBatchIds(mustIds).stream()
-                    .collect(Collectors.toMap(PoiEntity::getId, e -> e, (a, b) -> a));
-            List<Long> found = new ArrayList<>();
-            for (Long id : mustIds) {
-                PoiEntity entity = byId.get(id);
-                if (entity == null || !passesHardFilter(entity, input)) {
-                    found.add(id);
-                }
-            }
-            conflicts = List.copyOf(found);
-            if (!conflicts.isEmpty()) {
-                log.warn("必去景点与硬过滤冲突 {} 个（闭园/超预算/超时长/不存在），交回上游对话: {}",
-                        conflicts.size(), conflicts);
-            }
-        }
-        Set<Long> mustVisitSet = new LinkedHashSet<>(mustIds);
-        List<Long> conflictFinal = conflicts;
-
-        // 4. 打分 + 映射
+        // 5. 打分 + 映射（必去钉住）
         List<PoiCandidate> scored = pool.stream()
                 .map(entity -> {
                     PoiCandidate candidate = toCandidate(entity, mustVisitSet.contains(entity.getId()));
@@ -114,7 +109,7 @@ public class PoiSearchTool implements TripTool<PoiSearchInput, PoiSearchOutput> 
                 })
                 .toList();
 
-        // 5. 排序：必去恒在头部；其余按 score 降序，平分 rating 降序（null 最后）→ id 升序
+        // 6. 排序：必去恒在头部；其余按 score 降序，平分 rating 降序（null 最后）→ id 升序
         Comparator<PoiCandidate> tieBreak = Comparator
                 .comparingDouble(PoiCandidate::getScore).reversed()
                 .thenComparing(Comparator.comparing(
@@ -126,7 +121,7 @@ public class PoiSearchTool implements TripTool<PoiSearchInput, PoiSearchOutput> 
                 .sorted(Comparator.comparing((PoiCandidate c) -> !c.isMustVisit()).thenComparing(tieBreak))
                 .toList();
 
-        // 6. 截断 + 池耗尽标记
+        // 7. 截断 + 池耗尽标记
         int limit = effectiveLimit(input.getLimit());
         List<PoiCandidate> candidates = sorted.size() > limit ? sorted.subList(0, limit) : sorted;
 
@@ -134,8 +129,68 @@ public class PoiSearchTool implements TripTool<PoiSearchInput, PoiSearchOutput> 
                 .candidates(List.copyOf(candidates))
                 .poolSize(poolSize)
                 .poolExhausted(poolSize < properties.getRecallLimitMin())
-                .mustVisitConflictIds(conflictFinal)
+                .mustVisitConflicts(List.copyOf(conflicts))
                 .build();
+    }
+
+    /** 必去冲突检测：名称未解析到 + 解析后/直传 ID 的硬过滤冲突（名称 + 原因，供上游对话） */
+    private List<MustVisitConflict> detectMustVisitConflicts(MustVisitResolver.Resolution resolution,
+                                                            List<PoiEntity> nameMatched,
+                                                            PoiSearchInput input) {
+        List<MustVisitConflict> conflicts = new ArrayList<>();
+        for (String name : resolution.unresolved()) {
+            conflicts.add(MustVisitConflict.builder().name(name).poiId(null).reason("库中不存在").build());
+        }
+        // 名称解析出的 ID：定向查询已取回实体，直接判定（无需再 selectBatchIds）
+        Map<Long, PoiEntity> nameMatchedById = nameMatched.stream()
+                .filter(e -> e.getId() != null)
+                .collect(Collectors.toMap(PoiEntity::getId, e -> e, (a, b) -> a));
+        for (Map.Entry<String, Long> entry : resolution.resolved().entrySet()) {
+            PoiEntity entity = nameMatchedById.get(entry.getValue());
+            String reason = hardFilterFailureReason(entity, input);
+            if (reason != null) {
+                conflicts.add(MustVisitConflict.builder()
+                        .name(entry.getKey()).poiId(entry.getValue()).reason(reason).build());
+            }
+        }
+        // 直传 ID（与名称解析结果去重后仍需 selectBatchIds 取回实体）
+        Set<Long> resolvedIds = new java.util.HashSet<>(resolution.resolved().values());
+        List<Long> directIds = input.getMustVisitIds() == null ? List.of()
+                : input.getMustVisitIds().stream().distinct().filter(id -> !resolvedIds.contains(id)).toList();
+        if (!directIds.isEmpty()) {
+            Map<Long, PoiEntity> directById = poiMapper.selectBatchIds(directIds).stream()
+                    .collect(Collectors.toMap(PoiEntity::getId, e -> e, (a, b) -> a));
+            for (Long id : directIds) {
+                PoiEntity entity = directById.get(id);
+                String reason = hardFilterFailureReason(entity, input);
+                if (reason != null) {
+                    conflicts.add(MustVisitConflict.builder()
+                            .name(entity != null && entity.getName() != null ? entity.getName() : "ID " + id)
+                            .poiId(id).reason(reason).build());
+                }
+            }
+        }
+        if (!conflicts.isEmpty()) {
+            log.warn("必去景点冲突 {} 个，交回上游对话: {}", conflicts.size(), conflicts);
+        }
+        return conflicts;
+    }
+
+    /** 必去名称定向查询：city 模糊 + name 模糊（只命中少量行；不过滤 status 以便识别"闭园/下架"） */
+    static LambdaQueryWrapper<PoiEntity> buildNameQuery(List<String> names, String city) {
+        LambdaQueryWrapper<PoiEntity> wrapper = Wrappers.lambdaQuery();
+        wrapper.like(PoiEntity::getCity, city);
+        if (names.size() == 1) {
+            wrapper.like(PoiEntity::getName, names.get(0));
+        } else if (names.size() > 1) {
+            wrapper.and(w -> {
+                w.like(PoiEntity::getName, names.get(0));
+                for (int i = 1; i < names.size(); i++) {
+                    w.or().like(PoiEntity::getName, names.get(i));
+                }
+            });
+        }
+        return wrapper;
     }
 
     /**
@@ -166,22 +221,29 @@ public class PoiSearchTool implements TripTool<PoiSearchInput, PoiSearchOutput> 
      * 与 {@link #buildFilterWrapper} 同口径：NULL 字段放行、上限 null 不约束。
      */
     static boolean passesHardFilter(PoiEntity entity, PoiSearchInput input) {
-        // 与 buildFilterWrapper 同口径：模糊匹配（contains），null 库值不命中
+        return hardFilterFailureReason(entity, input) == null;
+    }
+
+    /** 硬过滤失败原因（中文）；null = 通过。与 {@link #passesHardFilter} 同口径，供冲突明细携带原因 */
+    static String hardFilterFailureReason(PoiEntity entity, PoiSearchInput input) {
+        if (entity == null) {
+            return "库中不存在";
+        }
         if (entity.getCity() == null || !entity.getCity().contains(input.getCity())) {
-            return false;
+            return "城市不匹配";
         }
         if (entity.getStatus() == null || entity.getStatus() != STATUS_NORMAL) {
-            return false;
+            return "闭园或下架";
         }
         if (input.getTicketPriceCap() != null && entity.getTicketPrice() != null
                 && entity.getTicketPrice().compareTo(input.getTicketPriceCap()) > 0) {
-            return false;
+            return "门票超预算";
         }
         if (input.getSuggestDurationCapMinutes() != null && entity.getSuggestDuration() != null
                 && entity.getSuggestDuration() > input.getSuggestDurationCapMinutes()) {
-            return false;
+            return "建议时长超上限";
         }
-        return true;
+        return null;
     }
 
     /** 截断上限收敛到配置区间 [recallLimitMin, recallLimitMax]；<=0 取默认值 */

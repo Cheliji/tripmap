@@ -29,6 +29,6 @@ public class PoiSearchOutput implements ToolOutput {
     /** 候选池不足配置下限（默认 20）：上游应感知候选稀缺（可能触发放宽条件或 300002） */
     private boolean poolExhausted;
 
-    /** 必去景点中与硬过滤冲突（闭园/下架/超预算/超时长/库中不存在）的 ID 列表 */
-    private List<Long> mustVisitConflictIds;
+    /** 必去景点冲突明细（名称未解析到 / 闭园下架 / 超预算 / 超时长），交回上游对话 */
+    private List<MustVisitConflict> mustVisitConflicts;
 }

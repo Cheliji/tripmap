@@ -44,7 +44,11 @@ public class PoiSearchInput implements ToolInput {
     @Builder.Default
     private Map<String, Double> categoryWeights = Map.of();
 
-    /** 必去景点 ID 列表（钉住：不参与排序、不受截断影响）；名称→ID 解析由上游节点负责 */
+    /** 必去景点名称列表（原话）；本工具内部做名称→ID 解析，避免上游再发全城查询 */
+    @Builder.Default
+    private List<String> mustVisitSpots = List.of();
+
+    /** 必去景点 ID 列表（已解析 ID，与 mustVisitSpots 合并去重后一起钉住） */
     @Builder.Default
     private List<Long> mustVisitIds = List.of();
 
