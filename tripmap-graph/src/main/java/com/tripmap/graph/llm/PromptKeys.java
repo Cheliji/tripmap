@@ -1,0 +1,19 @@
+package com.tripmap.graph.llm;
+
+/**
+ * prompts.md 分节 key 常量（AGENTS.md §6「Prompt 统一管理」）。
+ *
+ * <p>节点引用 prompt 一律经本常量类，禁止裸字符串；
+ * key 与 {@code tripmap-graph/src/main/resources/prompts.md} 中 {@code ## [key]} 分节一一对应。</p>
+ */
+public final class PromptKeys {
+
+    private PromptKeys() {
+    }
+
+    /** 意图校验节点：六类意图分类 system prompt（含 few-shot，占位符 {supportedCities}） */
+    public static final String INTENT_CLASSIFY = "intent.classify";
+
+    /** 意图校验节点：verdict 输出 JSON Schema（同源两用：注入 prompt + 本地机器校验） */
+    public static final String INTENT_CLASSIFY_SCHEMA = "intent.classify.schema";
+}

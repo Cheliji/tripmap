@@ -15,15 +15,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * StateKeys 契约自检（任务 3.2.1）。
  *
- * <p>通过反射校验：① 共 13 个 key（5 引擎/IO + 8 业务结果）；② 全非空且唯一；
- * ③ 均为 snake_case。断言负责机器校验，System.out 日志供人工 review（AGENTS.md 测试定规）。</p>
+ * <p>通过反射校验：① 共 14 个 key（6 引擎/IO + 8 业务结果；intent_reply 为任务 3.3 新增）；
+ * ② 全非空且唯一；③ 均为 snake_case。断言负责机器校验，System.out 日志供人工 review（AGENTS.md 测试定规）。</p>
  */
 class StateKeysTest {
 
     @Test
-    void stateKeys_应满足13个唯一snakeCase契约() throws IllegalAccessException {
+    void stateKeys_应满足14个唯一snakeCase契约() throws IllegalAccessException {
         List<String> keys = readStringConstants();
-        int expected = 13; // 5 引擎/IO + 8 业务结果（设计说明书 §5 全局 State 设计）
+        int expected = 14; // 6 引擎/IO（含 3.3 新增 intent_reply）+ 8 业务结果（设计说明书 §5 全局 State 设计）
 
         // 唯一性
         Set<String> distinct = new HashSet<>(keys);
@@ -43,7 +43,7 @@ class StateKeysTest {
         System.out.printf("snake_case = %s%n", allSnake ? "通过" : "失败");
         System.out.println("=============================================");
 
-        assertEquals(expected, keys.size(), "State key 总数必须为 13，增减需同步设计说明书 §5");
+        assertEquals(expected, keys.size(), "State key 总数必须为 14，增减需同步设计说明书 §5");
         assertEquals(keys.size(), distinct.size(), "State key 不得重复");
         assertTrue(allSnake, "State key 必须为 snake_case");
     }
@@ -71,7 +71,7 @@ class StateKeysTest {
     private String categoryOf(String key) {
         return switch (key) {
             case StateKeys.USER_INPUT, StateKeys.USER_ANSWER, StateKeys.NEXT_NODE,
-                 StateKeys.RETRY_COUNT, StateKeys.FIX_HINT -> "① 引擎/IO";
+                 StateKeys.RETRY_COUNT, StateKeys.FIX_HINT, StateKeys.INTENT_REPLY -> "① 引擎/IO";
             default -> "② 业务结果";
         };
     }

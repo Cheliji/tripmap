@@ -14,7 +14,7 @@ public final class StateKeys {
     private StateKeys() {
     }
 
-    // ===== ① 引擎机制 / 本轮 IO（5 key） =====
+    // ===== ① 引擎机制 / 本轮 IO（6 key，intent_reply 为 3.3 新增） =====
 
     /** 首轮自由文本（图执行入参） */
     public static final String USER_INPUT = "user_input";
@@ -30,6 +30,9 @@ public final class StateKeys {
 
     /** 回退修复提示：forbiddenPairs / 启用替补 / 预算修正 */
     public static final String FIX_HINT = "fix_hint";
+
+    /** 意图校验分流回复（任务 3.3）：拒绝/引导/系统自述文案；通过时置空串，END 组装非空即返回 */
+    public static final String INTENT_REPLY = "intent_reply";
 
     // ===== ② 业务结果（8 key） =====
 
