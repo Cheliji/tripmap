@@ -34,4 +34,10 @@ public final class PromptKeys {
 
     /** 候选筛选节点：精筛输出 JSON Schema（同源两用） */
     public static final String CANDIDATE_PICK_SCHEMA = "candidate.pick.schema";
+
+    /** 日内编排节点：簇内顺序编排 + 候选日期评分 system prompt */
+    public static final String ARRANGE_DAY = "arrange.day";
+
+    /** 日内编排节点：编排输出 JSON Schema（同源两用） */
+    public static final String ARRANGE_DAY_SCHEMA = "arrange.day.schema";
 }

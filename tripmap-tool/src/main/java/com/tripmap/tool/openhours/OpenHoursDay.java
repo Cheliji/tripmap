@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -71,6 +73,43 @@ public final class OpenHoursDay {
             return node.isEmpty() ? Status.CLOSED : Status.OPEN;
         }
         return Status.UNKNOWN; // 非数组（理论上已被校验拦截）
+    }
+
+    /**
+     * 读取某天的开放时段列表（3.7 日内编排 prompt 素材、3.9 时间线组装共用）。
+     *
+     * @param openHoursJson POI 的 open_hours JSON（null/空白 = 未知）
+     * @param day           星期几
+     * @return 三态与 {@link #statusOf} 对齐：{@code null} = 未知（整列 null/空白、某天 null、
+     *         结构非法）；空列表 = 确定闭馆；否则为 {@code "HH:mm-HH:mm"} 时段列表
+     */
+    public static List<String> windowsOf(String openHoursJson, DayOfWeek day) {
+        if (openHoursJson == null || openHoursJson.isBlank()) {
+            return null;
+        }
+        final JsonNode root;
+        try {
+            root = MAPPER.readTree(openHoursJson);
+        } catch (Exception e) {
+            return null; // 结构非法按未知处理（校验侧已拦截入库，此处防御）
+        }
+        if (root == null || !root.isObject()) {
+            return null;
+        }
+        JsonNode node = root.get(keyOf(day));
+        if (node == null || node.isNull() || !node.isArray()) {
+            return null;
+        }
+        List<String> windows = new ArrayList<>();
+        for (JsonNode span : node) {
+            JsonNode open = span.get("open");
+            JsonNode close = span.get("close");
+            if (open == null || close == null) {
+                return null; // 结构非法按未知处理
+            }
+            windows.add(open.asText() + "-" + close.asText());
+        }
+        return windows;
     }
 
     /**

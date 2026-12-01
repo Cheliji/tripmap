@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.util.List;
 
 /**
- * 逐簇日内编排结果（任务 3.6.2 定稿，设计说明书 §6.3 两阶段编排链第一阶段）。
+ * 逐簇日内编排结果（任务 3.7.1 定稿，设计说明书 §6.3 两阶段编排链第一阶段）。
  *
  * <p>State key：{@link StateKeys#DAY_ARRANGE}（值为 {@code List<DayArrangeResult>}）。
  * 每个簇一条；簇内顺序由 LLM 编排，候选日期供下游日期编排 Agent 统一定日，

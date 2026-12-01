@@ -10,6 +10,7 @@ import static com.tripmap.tool.openhours.OpenHoursDay.Status.OPEN;
 import static com.tripmap.tool.openhours.OpenHoursDay.Status.UNKNOWN;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -50,6 +51,33 @@ class OpenHoursDayTest {
         assertEquals(CLOSED, OpenHoursDay.statusOf(partialNull, DayOfWeek.WEDNESDAY));
         assertEquals(UNKNOWN, OpenHoursDay.statusOf("  ", DayOfWeek.MONDAY));
         assertEquals(UNKNOWN, OpenHoursDay.statusOf(null, DayOfWeek.MONDAY));
+    }
+
+    @Test
+    void 开放时段读取_时段列表_闭馆空表_未知为null() {
+        System.out.println("""
+                
+                ========== 场景：open_hours 按星期读取时段列表（3.7 prompt 素材） ==========""");
+        String multiSpan = """
+                {"mon":[{"open":"09:00","close":"12:00"},{"open":"13:00","close":"17:00"}],
+                "tue":[],"wed":null,"thu":[{"open":"08:00","close":"18:00"}],"fri":null,"sat":null,"sun":null}""";
+
+        System.out.printf("  多时段（周一）   → %s（预期 [09:00-12:00, 13:00-17:00]）%n",
+                OpenHoursDay.windowsOf(multiSpan, DayOfWeek.MONDAY));
+        System.out.printf("  闭馆（周二 []）  → %s（预期空列表）%n", OpenHoursDay.windowsOf(multiSpan, DayOfWeek.TUESDAY));
+        System.out.printf("  未知（周三 null）→ %s（预期 null）%n", OpenHoursDay.windowsOf(multiSpan, DayOfWeek.WEDNESDAY));
+        System.out.printf("  单时段（周四）   → %s（预期 [08:00-18:00]）%n",
+                OpenHoursDay.windowsOf(multiSpan, DayOfWeek.THURSDAY));
+        System.out.printf("  整列空白         → %s（预期 null）%n", OpenHoursDay.windowsOf("  ", DayOfWeek.MONDAY));
+        System.out.printf("  JSON 非法        → %s（预期 null）%n", OpenHoursDay.windowsOf("not-json", DayOfWeek.MONDAY));
+
+        assertEquals(java.util.List.of("09:00-12:00", "13:00-17:00"),
+                OpenHoursDay.windowsOf(multiSpan, DayOfWeek.MONDAY));
+        assertTrue(OpenHoursDay.windowsOf(multiSpan, DayOfWeek.TUESDAY).isEmpty(), "闭馆日应返回空列表");
+        assertNull(OpenHoursDay.windowsOf(multiSpan, DayOfWeek.WEDNESDAY), "某天 null 应按未知返回 null");
+        assertEquals(java.util.List.of("08:00-18:00"), OpenHoursDay.windowsOf(multiSpan, DayOfWeek.THURSDAY));
+        assertNull(OpenHoursDay.windowsOf("  ", DayOfWeek.MONDAY));
+        assertNull(OpenHoursDay.windowsOf("not-json", DayOfWeek.MONDAY));
     }
 
     @Test
