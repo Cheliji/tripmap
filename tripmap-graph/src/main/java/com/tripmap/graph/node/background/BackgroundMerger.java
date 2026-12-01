@@ -1,5 +1,6 @@
-package com.tripmap.graph.node;
+package com.tripmap.graph.node.background;
 
+import com.tripmap.graph.node.intent.IntentCheckConfig;
 import com.tripmap.graph.state.BackgroundRules;
 import com.tripmap.graph.state.BackgroundSchema;
 

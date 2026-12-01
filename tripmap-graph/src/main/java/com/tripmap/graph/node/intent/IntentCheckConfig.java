@@ -1,4 +1,4 @@
-package com.tripmap.graph.node;
+package com.tripmap.graph.node.intent;
 
 import lombok.Builder;
 import lombok.Getter;

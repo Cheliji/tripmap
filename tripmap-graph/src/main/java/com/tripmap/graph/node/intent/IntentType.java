@@ -1,4 +1,4 @@
-package com.tripmap.graph.node;
+package com.tripmap.graph.node.intent;
 
 /**
  * 意图 verdict 枚举（任务 3.3.1，设计说明书 §5「意图校验分类（v1.6 细化）」）。

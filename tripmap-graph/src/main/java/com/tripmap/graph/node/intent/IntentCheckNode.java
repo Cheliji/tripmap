@@ -1,4 +1,4 @@
-package com.tripmap.graph.node;
+package com.tripmap.graph.node.intent;
 
 import com.alibaba.cloud.ai.graph.OverAllState;
 import com.alibaba.cloud.ai.graph.StateGraph;

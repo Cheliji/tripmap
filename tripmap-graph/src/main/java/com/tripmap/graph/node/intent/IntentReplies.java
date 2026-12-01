@@ -1,4 +1,4 @@
-package com.tripmap.graph.node;
+package com.tripmap.graph.node.intent;
 
 /**
  * 意图校验分流回复文案（任务 3.3.3）。

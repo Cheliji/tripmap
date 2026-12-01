@@ -1,4 +1,4 @@
-package com.tripmap.graph.node;
+package com.tripmap.graph.node.background;
 
 import com.alibaba.cloud.ai.graph.OverAllState;
 import com.alibaba.cloud.ai.graph.action.NodeAction;
@@ -6,6 +6,7 @@ import com.tripmap.common.llm.StructuredChatClient;
 import com.tripmap.common.llm.StructuredOutputSpec;
 import com.tripmap.graph.llm.PromptKeys;
 import com.tripmap.graph.llm.PromptStore;
+import com.tripmap.graph.node.intent.IntentCheckConfig;
 import com.tripmap.graph.state.BackgroundField;
 import com.tripmap.graph.state.BackgroundRules;
 import com.tripmap.graph.state.BackgroundSchema;

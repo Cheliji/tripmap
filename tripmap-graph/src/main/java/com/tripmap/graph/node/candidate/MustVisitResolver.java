@@ -1,4 +1,4 @@
-package com.tripmap.graph.node;
+package com.tripmap.graph.node.candidate;
 
 import com.tripmap.dal.entity.PoiEntity;
 

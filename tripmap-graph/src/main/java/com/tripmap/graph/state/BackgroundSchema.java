@@ -21,7 +21,7 @@ import java.util.List;
  * （3.5.1）按整份背景由 LLM 解析权重，本节点只保留用户原话。</p>
  *
  * <p>{@code null} 语义统一为「未知 / 未提及」；合并规则见
- * {@code com.tripmap.graph.node.BackgroundMerger}。</p>
+ * {@code com.tripmap.graph.node.background.BackgroundMerger}。</p>
  */
 @Data
 @Builder(toBuilder = true)

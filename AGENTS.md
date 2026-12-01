@@ -69,6 +69,22 @@ tripmap/
 
 包结构约定：各模块内部按 `controller / service / mapper / entity / dto / config / util` 划分，新代码必须归入既有包，不得新建平行顶层包；`tripmap-poi` 例外，按 `{collect,enrich,importdb,excel,util}` 划分（脚本模块，无 controller/service 语义）。
 
+**`tripmap-graph.node` 按节点含义分子包（2026-12 定规）**：每个编排节点一个子包，节点实现类与其专属的 LLM 输出载体/解析/文案/配置类同包共存，**禁止把所有节点实现平铺在同一个 `node` 包里**。子包名取节点语义短名（与 State key / prompt key 前缀一致）：
+
+| 节点 | 子包 | 现况 |
+| --- | --- | --- |
+| 意图校验 | `node.intent` | 已落地（IntentCheckNode 等 5 类） |
+| 背景收集 | `node.background` | 已落地（BackgroundCollectNode 等 4 类） |
+| 候选筛选 | `node.candidate` | 已落地（CandidateFilterNode 等 4 类） |
+| 聚类 | `node.cluster` | 3.6 落地 |
+| 日内编排 | `node.arrange` | 3.7 落地 |
+| 日期编排 | `node.date` | 3.8 落地 |
+| 时间线组装 | `node.timeline` | 3.9 落地 |
+| 攻略生成 | `node.guide` | 3.10 落地 |
+| 评测 | `node.eval` | 3.11 落地 |
+
+跨节点复用的通用件不进 `node` 子包：State 载体进 `state`、prompt 键/加载器进 `llm`、图装配与条件边进 `edge`、评测硬校验纯函数进顶层 `eval`。节点间交叉引用（如 `background` 依赖 `intent.IntentCheckConfig`）显式 import，依赖方向仍自上而下。
+
 ## 5. 硬性禁止清单（AI 最容易自作主张的点）
 
 - ❌ 不引入 Flyway/Liquibase 等迁移工具（迁 PG 时再统一决策）

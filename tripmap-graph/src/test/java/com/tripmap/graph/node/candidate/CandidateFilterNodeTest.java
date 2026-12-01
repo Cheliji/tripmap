@@ -1,4 +1,4 @@
-package com.tripmap.graph.node;
+package com.tripmap.graph.node.candidate;
 
 import com.alibaba.cloud.ai.graph.OverAllState;
 import com.tripmap.common.llm.ChatClient;
