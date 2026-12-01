@@ -25,10 +25,99 @@
             <artifactId>tripmap-tool</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- Spring AI Alibaba Graph 编排（任务 3.2）：仅 graph-core，不引 starter 全家桶，版本父 POM 托管 -->
+        <!-- Spring AI Alibaba Graph 编排（任务 3.2）：仅 graph-core，不引 starter 全家桶，版本父 POM 托管。
+             graph-core 1.0.0.4 传递依赖带 A2A/Docker/文档解析/MCP 等与 StateGraph 无关的「全家桶」，
+             以下 exclusions 收敛依赖树（对齐参考文档 §1），经最小 demo 验证无 NoClassDefFoundError -->
         <dependency>
             <groupId>com.alibaba.cloud.ai</groupId>
             <artifactId>spring-ai-alibaba-graph-core</artifactId>
+            <exclusions>
+                <!-- A2A 协议 SDK（agent-to-agent，非本项目需要；jboss-logmanager 警告来源） -->
+                <exclusion>
+                    <groupId>io.github.a2asdk</groupId>
+                    <artifactId>a2a-java-reference-server</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>io.github.a2asdk</groupId>
+                    <artifactId>a2a-java-sdk-server-common</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>io.github.a2asdk</groupId>
+                    <artifactId>a2a-java-sdk-client</artifactId>
+                </exclusion>
+                <!-- 文档解析 starter（Tika/Markdown/bshtml/yaml，非 StateGraph 需要） -->
+                <exclusion>
+                    <groupId>com.alibaba.cloud.ai</groupId>
+                    <artifactId>spring-ai-alibaba-starter-document-parser-tika</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>com.alibaba.cloud.ai</groupId>
+                    <artifactId>spring-ai-alibaba-starter-document-parser-markdown</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>com.alibaba.cloud.ai</groupId>
+                    <artifactId>spring-ai-alibaba-starter-document-parser-bshtml</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>com.alibaba.cloud.ai</groupId>
+                    <artifactId>spring-ai-alibaba-starter-document-parser-yaml</artifactId>
+                </exclusion>
+                <!-- Docker 容器管理（非 StateGraph 需要） -->
+                <exclusion>
+                    <groupId>com.github.docker-java</groupId>
+                    <artifactId>docker-java</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>com.github.docker-java</groupId>
+                    <artifactId>docker-java-core</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>com.github.docker-java</groupId>
+                    <artifactId>docker-java-transport-zerodep</artifactId>
+                </exclusion>
+                <!-- MCP 协议（非 StateGraph 需要） -->
+                <exclusion>
+                    <groupId>io.modelcontextprotocol.sdk</groupId>
+                    <artifactId>mcp</artifactId>
+                </exclusion>
+                <!-- fastjson（项目统一用 Jackson） -->
+                <exclusion>
+                    <groupId>com.alibaba</groupId>
+                    <artifactId>fastjson</artifactId>
+                </exclusion>
+                <!-- Spring AI 重试模板（LLM 调用重试，Graph 只做编排不消费） -->
+                <exclusion>
+                    <groupId>org.springframework.ai</groupId>
+                    <artifactId>spring-ai-retry</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.springframework.ai</groupId>
+                    <artifactId>spring-ai-autoconfigure-retry</artifactId>
+                </exclusion>
+                <!-- commons-exec（Docker 执行用） -->
+                <exclusion>
+                    <groupId>org.apache.commons</groupId>
+                    <artifactId>commons-exec</artifactId>
+                </exclusion>
+                <!-- 注：spring-ai-commons / spring-ai-alibaba-core 不能排除——graph-core 默认序列化器
+                     引用 org.springframework.ai.chat.messages.*（如 SystemMessage），实测排除后 call() 抛
+                     NoClassDefFoundError，故保留（方案 B 依赖树收敛的下限） -->
+                <!-- httpclient（仅 agent.a2a.A2aNode 消费） -->
+                <exclusion>
+                    <groupId>org.apache.httpcomponents</groupId>
+                    <artifactId>httpclient</artifactId>
+                </exclusion>
+                <!-- commons-collections4（仅 agent.DefaultBuilder 消费） -->
+                <exclusion>
+                    <groupId>org.apache.commons</groupId>
+                    <artifactId>commons-collections4</artifactId>
+                </exclusion>
+                <!-- commons-codec（仅 node.code 代码执行器消费） -->
+                <exclusion>
+                    <groupId>commons-codec</groupId>
+                    <artifactId>commons-codec</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
