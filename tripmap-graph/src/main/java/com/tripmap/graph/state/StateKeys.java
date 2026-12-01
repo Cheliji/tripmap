@@ -41,9 +41,10 @@ public final class StateKeys {
     public static final String BACKGROUND_REPLY = "background_reply";
 
     /**
-     * 候选筛选可行性回复（任务 3.5）：必去景点名称无法解析/闭馆日冲突/硬过滤冲突时回到对话环节
-     * 的说明文案；通过时置空串（同 threadId 复跑防残留）。END 组装与 {@link #INTENT_REPLY}
-     * / {@link #BACKGROUND_REPLY} 同口径：非空即作为本轮回复返回。
+     * 规划可行性回复（任务 3.5 候选筛选 / 3.6 聚类共用）：必去景点名称无法解析/闭馆日冲突/
+     * 硬过滤冲突/聚类不可行（300002）时回到对话环节的说明文案；通过时置空串（同 threadId
+     * 复跑防残留）。END 组装与 {@link #INTENT_REPLY} / {@link #BACKGROUND_REPLY} 同口径：
+     * 非空即作为本轮回复返回。
      */
     public static final String FILTER_REPLY = "filter_reply";
 

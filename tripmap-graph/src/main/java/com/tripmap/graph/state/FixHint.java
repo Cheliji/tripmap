@@ -19,6 +19,15 @@ import java.util.List;
 @AllArgsConstructor
 public class FixHint {
 
+    /** 修复类型：通勤禁配对回灌聚类重解（3.6 聚类节点消费） */
+    public static final String TYPE_FORBIDDEN_PAIRS = "FORBIDDEN_PAIRS";
+
+    /** 修复类型：启用替补景点（候选筛选节点消费） */
+    public static final String TYPE_SUBSTITUTE = "SUBSTITUTE";
+
+    /** 修复类型：预算修正提示（候选筛选/时间线节点消费） */
+    public static final String TYPE_BUDGET = "BUDGET";
+
     /** 修复类型（3.8 定稿枚举：FORBIDDEN_PAIRS / SUBSTITUTE / BUDGET） */
     private String type;
 
@@ -30,4 +39,12 @@ public class FixHint {
 
     /** 修复说明（type=BUDGET 时为预算修正提示） */
     private String hint;
+
+    /**
+     * 空提示：State 引擎禁止 null 值，节点消费完修复提示后以本实例占位，
+     * 表达「无修复提示」（防止同 threadId 复跑时旧提示被重复应用）。
+     */
+    public static FixHint none() {
+        return new FixHint();
+    }
 }
