@@ -83,6 +83,7 @@ tripmap/
 ## 6. 编码约束
 
 - LLM 调用一律经统一 ChatClient 封装，结构化输出必须做 **ID 回库校验**，清单外 ID 直接拒绝
+- **Prompt 统一管理（2026-12 定规）**：所有节点/工具使用的 LLM prompt（含 system/user 模板与 few-shot 示例）集中存放于唯一文件 `tripmap-graph/src/main/resources/prompts.md`，按 `## [prompt-key]` 分节（如 `## [intent.classify]`）；由统一加载器启动时读入内存，节点按 key 引用。**禁止在 Java 代码中硬编码 prompt 字符串**；key 一律经常量类封装（同 `StateKeys` 模式），节点代码不出现裸字符串。prompts.md 属代码资源，正常入库跟踪（不适用设计文档 ignore 规则）
 - 统一返回体与全局异常处理（任务 0.7 已建立），新增接口不得各自造返回格式；格式、码段与用法见第 6.1 节
 - 接口文档统一走 springdoc-openapi（Swagger UI：/swagger-ui/index.html）；新增 Controller 接口**必须**加 Swagger 注解描述：`@Tag`（类级分组）、`@Operation`（接口摘要）、`@Parameter`（参数说明）；请求/响应 DTO 字段加 `@Schema` 说明，禁止裸接口入库
 - 外部 API 客户端必须带超时、重试（指数退避）、限流；高德调用遵守 QPS
