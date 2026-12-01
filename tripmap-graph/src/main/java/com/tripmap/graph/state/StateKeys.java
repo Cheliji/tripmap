@@ -14,7 +14,7 @@ public final class StateKeys {
     private StateKeys() {
     }
 
-    // ===== ① 引擎机制 / 本轮 IO（7 key，intent_reply 为 3.3 新增，background_reply 为 3.4 新增） =====
+    // ===== ① 引擎机制 / 本轮 IO（8 key，intent_reply 为 3.3 新增，background_reply 为 3.4 新增，filter_reply 为 3.5 新增） =====
 
     /** 首轮自由文本（图执行入参） */
     public static final String USER_INPUT = "user_input";
@@ -39,6 +39,13 @@ public final class StateKeys {
      * END 组装与 {@link #INTENT_REPLY} 同口径：非空即作为本轮回复返回。
      */
     public static final String BACKGROUND_REPLY = "background_reply";
+
+    /**
+     * 候选筛选可行性回复（任务 3.5）：必去景点名称无法解析/闭馆日冲突/硬过滤冲突时回到对话环节
+     * 的说明文案；通过时置空串（同 threadId 复跑防残留）。END 组装与 {@link #INTENT_REPLY}
+     * / {@link #BACKGROUND_REPLY} 同口径：非空即作为本轮回复返回。
+     */
+    public static final String FILTER_REPLY = "filter_reply";
 
     // ===== ② 业务结果（8 key） =====
 

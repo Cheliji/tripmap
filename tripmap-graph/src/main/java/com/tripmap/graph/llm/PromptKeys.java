@@ -22,4 +22,16 @@ public final class PromptKeys {
 
     /** 背景收集节点：抽取输出 JSON Schema（同源两用） */
     public static final String BACKGROUND_EXTRACT_SCHEMA = "background.extract.schema";
+
+    /** 候选筛选节点：偏好权重解析 system prompt（占位符 {tagVocab}/{categoryVocab}） */
+    public static final String CANDIDATE_PREF = "candidate.pref";
+
+    /** 候选筛选节点：偏好权重输出 JSON Schema（同源两用） */
+    public static final String CANDIDATE_PREF_SCHEMA = "candidate.pref.schema";
+
+    /** 候选筛选节点：受约束精筛 system prompt（占位符 {target}/{mustVisit}/{diverse}） */
+    public static final String CANDIDATE_PICK = "candidate.pick";
+
+    /** 候选筛选节点：精筛输出 JSON Schema（同源两用） */
+    public static final String CANDIDATE_PICK_SCHEMA = "candidate.pick.schema";
 }

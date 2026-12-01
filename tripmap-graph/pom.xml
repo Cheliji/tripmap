@@ -25,6 +25,13 @@
             <artifactId>tripmap-tool</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- 候选筛选节点（3.5）直接查询 POI 库（必去名称解析/闭馆日预检），
+             依赖方向仍自上而下（graph → dal 合法），显式声明避免依赖传递耦合 -->
+        <dependency>
+            <groupId>com.tripmap</groupId>
+            <artifactId>tripmap-dal</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- Spring AI Alibaba Graph 编排（任务 3.2）：仅 graph-core，不引 starter 全家桶，版本父 POM 托管。
              graph-core 1.0.0.4 传递依赖带 A2A/Docker/文档解析/MCP 等与 StateGraph 无关的「全家桶」，
              以下 exclusions 收敛依赖树（对齐参考文档 §1），经最小 demo 验证无 NoClassDefFoundError -->
