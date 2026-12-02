@@ -8,6 +8,7 @@ import com.alibaba.cloud.ai.graph.action.NodeAction;
 import com.alibaba.cloud.ai.graph.checkpoint.config.SaverConfig;
 import com.alibaba.cloud.ai.graph.checkpoint.savers.MemorySaver;
 import com.alibaba.cloud.ai.graph.exception.GraphStateException;
+import com.alibaba.cloud.ai.graph.serializer.plain_text.PlainTextStateSerializer;
 import com.tripmap.graph.eval.EvalRoute;
 import com.tripmap.graph.node.background.BackgroundCollectNode;
 import com.tripmap.graph.node.candidate.CandidateFilterNode;
@@ -75,6 +76,7 @@ public class TripGraphAssembler {
     private final NodeAction timeline;
     private final NodeAction guide;
     private final NodeAction eval;
+    private final PlainTextStateSerializer stateSerializer;
 
     public TripGraphAssembler(NodeAction intentCheck,
                               NodeAction collectBackground,
@@ -85,6 +87,25 @@ public class TripGraphAssembler {
                               NodeAction timeline,
                               NodeAction guide,
                               NodeAction eval) {
+        this(intentCheck, collectBackground, filterCandidates, cluster, dayArrange, dateArrange,
+                timeline, guide, eval, null);
+    }
+
+    /**
+     * @param stateSerializer 自定义 State 序列化器（nullable）：为 null 时用 graph-core 默认
+     *                        Jackson 序列化器；state 含 {@code java.time.LocalDate/LocalTime}
+     *                        等 JSR310 类型时必须传入注册了 JavaTimeModule 的序列化器（见 §6）
+     */
+    public TripGraphAssembler(NodeAction intentCheck,
+                              NodeAction collectBackground,
+                              NodeAction filterCandidates,
+                              NodeAction cluster,
+                              NodeAction dayArrange,
+                              NodeAction dateArrange,
+                              NodeAction timeline,
+                              NodeAction guide,
+                              NodeAction eval,
+                              PlainTextStateSerializer stateSerializer) {
         this.intentCheck = intentCheck;
         this.collectBackground = collectBackground;
         this.filterCandidates = filterCandidates;
@@ -94,11 +115,14 @@ public class TripGraphAssembler {
         this.timeline = timeline;
         this.guide = guide;
         this.eval = eval;
+        this.stateSerializer = stateSerializer;
     }
 
     /** 建图（不编译）：供拓扑/路由观测与定制编译使用 */
     public StateGraph buildStateGraph() throws GraphStateException {
-        StateGraph graph = new StateGraph()
+        StateGraph graph = (stateSerializer == null
+                ? new StateGraph()
+                : new StateGraph(() -> new java.util.HashMap<>(), stateSerializer))
                 .addNode(NodeIds.INTENT_CHECK, node_async(intentCheck))
                 .addNode(NodeIds.COLLECT_BACKGROUND, node_async(collectBackground))
                 .addNode(NodeIds.AWAIT_ANSWER, node_async(AwaitAnswerNode.INSTANCE))

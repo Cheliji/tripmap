@@ -13,6 +13,7 @@ import com.tripmap.graph.state.BackgroundSchema;
 import com.tripmap.graph.state.GuideContent;
 import com.tripmap.graph.state.ItineraryTimeline;
 import com.tripmap.graph.state.StateKeys;
+import com.tripmap.graph.state.StateReadSupport;
 import com.tripmap.graph.util.Weekdays;
 import com.tripmap.tool.search.util.UncitedFactSentenceFilter;
 import org.slf4j.Logger;
@@ -316,32 +317,14 @@ public class GuideNode implements NodeAction {
 
     // ===================== State 读取 =====================
 
-    /** 读背景：兼容引擎反序列化可能给出的 Map 形态 */
+    /** 读背景：checkpoint 反序列化可能给出 Map 形态，经 StateReadSupport 按声明类型还原 */
     private BackgroundSchema readBackground(OverAllState state) {
-        Optional<Object> raw = state.value(StateKeys.BACKGROUND);
-        if (raw.isEmpty() || raw.get() == null) {
-            return null;
-        }
-        Object value = raw.get();
-        if (value instanceof BackgroundSchema background) {
-            return background;
-        }
-        log.warn("background 非 BackgroundSchema 形态（{}），按缺失处理", value.getClass().getName());
-        return null;
+        return StateReadSupport.read(state, StateKeys.BACKGROUND, BackgroundSchema.class);
     }
 
-    /** 读时间线：兼容引擎反序列化可能给出的 Map 形态 */
+    /** 读时间线：checkpoint 反序列化可能给出 Map 形态，经 StateReadSupport 按声明类型还原 */
     private ItineraryTimeline readTimeline(OverAllState state) {
-        Optional<Object> raw = state.value(StateKeys.TIMELINE);
-        if (raw.isEmpty() || raw.get() == null) {
-            return null;
-        }
-        Object value = raw.get();
-        if (value instanceof ItineraryTimeline timeline) {
-            return timeline;
-        }
-        log.warn("timeline 非 ItineraryTimeline 形态（{}），按缺失处理", value.getClass().getName());
-        return null;
+        return StateReadSupport.read(state, StateKeys.TIMELINE, ItineraryTimeline.class);
     }
 
     /** 过滤后分节 + 删除明细 */

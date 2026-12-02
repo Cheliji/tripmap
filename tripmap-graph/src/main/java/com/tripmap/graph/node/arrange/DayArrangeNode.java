@@ -6,6 +6,7 @@ import com.tripmap.graph.state.BackgroundRules;
 import com.tripmap.graph.state.BackgroundSchema;
 import com.tripmap.graph.state.DayArrangeResult;
 import com.tripmap.graph.state.StateKeys;
+import com.tripmap.graph.state.StateReadSupport;
 import com.tripmap.tool.cluster.dto.ClusterOutput;
 import com.tripmap.tool.cluster.dto.DayCluster;
 import com.tripmap.tool.weather.dto.DailyWeather;
@@ -115,32 +116,14 @@ public class DayArrangeNode implements NodeAction {
 
     // ===================== 工具方法 =====================
 
-    /** 读背景：兼容引擎反序列化可能给出的 Map 形态 */
+    /** 读背景：checkpoint 反序列化可能给出 Map 形态，经 StateReadSupport 按声明类型还原 */
     private BackgroundSchema readBackground(OverAllState state) {
-        Optional<Object> raw = state.value(StateKeys.BACKGROUND);
-        if (raw.isEmpty() || raw.get() == null) {
-            return null;
-        }
-        Object value = raw.get();
-        if (value instanceof BackgroundSchema background) {
-            return background;
-        }
-        log.warn("background 非 BackgroundSchema 形态（{}），按缺失处理", value.getClass().getName());
-        return null;
+        return StateReadSupport.read(state, StateKeys.BACKGROUND, BackgroundSchema.class);
     }
 
-    /** 读聚类结果：兼容引擎反序列化可能给出的 Map 形态 */
+    /** 读聚类结果：checkpoint 反序列化可能给出 Map 形态，经 StateReadSupport 按声明类型还原 */
     private ClusterOutput readClusters(OverAllState state) {
-        Optional<Object> raw = state.value(StateKeys.CLUSTERS);
-        if (raw.isEmpty() || raw.get() == null) {
-            return null;
-        }
-        Object value = raw.get();
-        if (value instanceof ClusterOutput clusters) {
-            return clusters;
-        }
-        log.warn("clusters 非 ClusterOutput 形态（{}），按缺失处理", value.getClass().getName());
-        return null;
+        return StateReadSupport.read(state, StateKeys.CLUSTERS, ClusterOutput.class);
     }
 
     private static ThreadFactory namedDaemonFactory(String prefix) {

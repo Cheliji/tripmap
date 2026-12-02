@@ -11,6 +11,7 @@ import com.tripmap.graph.state.BackgroundField;
 import com.tripmap.graph.state.BackgroundRules;
 import com.tripmap.graph.state.BackgroundSchema;
 import com.tripmap.graph.state.StateKeys;
+import com.tripmap.graph.state.StateReadSupport;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -150,18 +151,9 @@ public class BackgroundCollectNode implements NodeAction {
                 .build();
     }
 
-    /** 读已收集背景：兼容引擎按 Jackson 反序列化后可能给出的 Map 形态（Map 形态在 3.4.3 落地时统一处理） */
+    /** 读已收集背景：checkpoint 反序列化可能给出 Map 形态，经 StateReadSupport 按声明类型还原（3.4.3 统一处理） */
     private BackgroundSchema readBackground(OverAllState state) {
-        Optional<Object> raw = state.value(StateKeys.BACKGROUND);
-        if (raw.isEmpty() || raw.get() == null) {
-            return null;
-        }
-        Object value = raw.get();
-        if (value instanceof BackgroundSchema background) {
-            return background;
-        }
-        log.warn("background 非 BackgroundSchema 形态（{}），按未收集处理", value.getClass().getName());
-        return null;
+        return StateReadSupport.read(state, StateKeys.BACKGROUND, BackgroundSchema.class);
     }
 
     /** 已收集背景的中文可读描述（注入 prompt 与日志，避免把内部结构直接抛给模型） */

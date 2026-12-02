@@ -12,6 +12,7 @@ import com.tripmap.graph.llm.PromptStore;
 import com.tripmap.graph.state.BackgroundRules;
 import com.tripmap.graph.state.BackgroundSchema;
 import com.tripmap.graph.state.StateKeys;
+import com.tripmap.graph.state.StateReadSupport;
 import com.tripmap.tool.openhours.OpenHoursDay;
 import com.tripmap.tool.poi.MustVisitConflict;
 import com.tripmap.tool.poi.PoiCandidate;
@@ -291,18 +292,9 @@ public class CandidateFilterNode implements NodeAction {
         return update;
     }
 
-    /** 读背景：兼容引擎反序列化可能给出的 Map 形态 */
+    /** 读背景：checkpoint 反序列化可能给出 Map 形态，经 StateReadSupport 按声明类型还原 */
     private BackgroundSchema readBackground(OverAllState state) {
-        Optional<Object> raw = state.value(StateKeys.BACKGROUND);
-        if (raw.isEmpty() || raw.get() == null) {
-            return null;
-        }
-        Object value = raw.get();
-        if (value instanceof BackgroundSchema background) {
-            return background;
-        }
-        log.warn("background 非 BackgroundSchema 形态（{}），按未收集处理", value.getClass().getName());
-        return null;
+        return StateReadSupport.read(state, StateKeys.BACKGROUND, BackgroundSchema.class);
     }
 
     /** 节点可用前置：城市 + 起止日期齐全（必填口径由背景收集节点保证，这里做防御） */

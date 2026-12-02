@@ -8,6 +8,7 @@ import com.tripmap.graph.state.BackgroundRules;
 import com.tripmap.graph.state.BackgroundSchema;
 import com.tripmap.graph.state.FixHint;
 import com.tripmap.graph.state.StateKeys;
+import com.tripmap.graph.state.StateReadSupport;
 import com.tripmap.tool.cluster.SpatialClusterTool;
 import com.tripmap.tool.cluster.dto.ClusterInput;
 import com.tripmap.tool.cluster.dto.ClusterOutput;
@@ -142,31 +143,13 @@ public class ClusterNode implements NodeAction {
         return update;
     }
 
-    /** 读背景：兼容引擎反序列化可能给出的 Map 形态 */
+    /** 读背景：checkpoint 反序列化可能给出 Map 形态，经 StateReadSupport 按声明类型还原 */
     private BackgroundSchema readBackground(OverAllState state) {
-        Optional<Object> raw = state.value(StateKeys.BACKGROUND);
-        if (raw.isEmpty() || raw.get() == null) {
-            return null;
-        }
-        Object value = raw.get();
-        if (value instanceof BackgroundSchema background) {
-            return background;
-        }
-        log.warn("background 非 BackgroundSchema 形态（{}），按缺失处理", value.getClass().getName());
-        return null;
+        return StateReadSupport.read(state, StateKeys.BACKGROUND, BackgroundSchema.class);
     }
 
-    /** 读候选：兼容引擎反序列化可能给出的 Map 形态 */
+    /** 读候选：checkpoint 反序列化可能给出 Map 形态，经 StateReadSupport 按声明类型还原 */
     private PoiSearchOutput readCandidates(OverAllState state) {
-        Optional<Object> raw = state.value(StateKeys.CANDIDATES);
-        if (raw.isEmpty() || raw.get() == null) {
-            return null;
-        }
-        Object value = raw.get();
-        if (value instanceof PoiSearchOutput candidates) {
-            return candidates;
-        }
-        log.warn("candidates 非 PoiSearchOutput 形态（{}），按缺失处理", value.getClass().getName());
-        return null;
+        return StateReadSupport.read(state, StateKeys.CANDIDATES, PoiSearchOutput.class);
     }
 }

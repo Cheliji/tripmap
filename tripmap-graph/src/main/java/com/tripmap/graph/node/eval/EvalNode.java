@@ -17,6 +17,7 @@ import com.tripmap.graph.state.FixHint;
 import com.tripmap.graph.state.GuideContent;
 import com.tripmap.graph.state.ItineraryTimeline;
 import com.tripmap.graph.state.StateKeys;
+import com.tripmap.graph.state.StateReadSupport;
 import com.tripmap.tool.poi.PoiCandidate;
 import com.tripmap.tool.poi.PoiSearchOutput;
 import org.slf4j.Logger;
@@ -287,59 +288,23 @@ public class EvalNode implements NodeAction {
         }
     }
 
-    /** 读背景：兼容引擎反序列化可能给出的 Map 形态 */
+    /** 读背景：checkpoint 反序列化可能给出 Map 形态，经 StateReadSupport 按声明类型还原 */
     private BackgroundSchema readBackground(OverAllState state) {
-        Optional<Object> raw = state.value(StateKeys.BACKGROUND);
-        if (raw.isEmpty() || raw.get() == null) {
-            return null;
-        }
-        Object value = raw.get();
-        if (value instanceof BackgroundSchema background) {
-            return background;
-        }
-        log.warn("background 非 BackgroundSchema 形态（{}），按缺失处理", value.getClass().getName());
-        return null;
+        return StateReadSupport.read(state, StateKeys.BACKGROUND, BackgroundSchema.class);
     }
 
-    /** 读时间线：兼容引擎反序列化可能给出的 Map 形态 */
+    /** 读时间线：checkpoint 反序列化可能给出 Map 形态，经 StateReadSupport 按声明类型还原 */
     private ItineraryTimeline readTimeline(OverAllState state) {
-        Optional<Object> raw = state.value(StateKeys.TIMELINE);
-        if (raw.isEmpty() || raw.get() == null) {
-            return null;
-        }
-        Object value = raw.get();
-        if (value instanceof ItineraryTimeline timeline) {
-            return timeline;
-        }
-        log.warn("timeline 非 ItineraryTimeline 形态（{}），按缺失处理", value.getClass().getName());
-        return null;
+        return StateReadSupport.read(state, StateKeys.TIMELINE, ItineraryTimeline.class);
     }
 
     /** 读候选（站点元数据来源：门票/开放时段；缺失则相关校验按未知放行） */
     private PoiSearchOutput readCandidates(OverAllState state) {
-        Optional<Object> raw = state.value(StateKeys.CANDIDATES);
-        if (raw.isEmpty() || raw.get() == null) {
-            return null;
-        }
-        Object value = raw.get();
-        if (value instanceof PoiSearchOutput candidates) {
-            return candidates;
-        }
-        log.warn("candidates 非 PoiSearchOutput 形态（{}），按缺失处理", value.getClass().getName());
-        return null;
+        return StateReadSupport.read(state, StateKeys.CANDIDATES, PoiSearchOutput.class);
     }
 
     /** 读攻略（软评分「攻略可读性」素材，可缺失） */
     private GuideContent readGuide(OverAllState state) {
-        Optional<Object> raw = state.value(StateKeys.GUIDE);
-        if (raw.isEmpty() || raw.get() == null) {
-            return null;
-        }
-        Object value = raw.get();
-        if (value instanceof GuideContent guide) {
-            return guide;
-        }
-        log.warn("guide 非 GuideContent 形态（{}），按缺失处理", value.getClass().getName());
-        return null;
+        return StateReadSupport.read(state, StateKeys.GUIDE, GuideContent.class);
     }
 }

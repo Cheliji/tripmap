@@ -14,6 +14,7 @@ import com.tripmap.graph.state.CandidateDate;
 import com.tripmap.graph.state.DateMapping;
 import com.tripmap.graph.state.DayArrangeResult;
 import com.tripmap.graph.state.StateKeys;
+import com.tripmap.graph.state.StateReadSupport;
 import com.tripmap.graph.util.Weekdays;
 import com.tripmap.tool.cluster.dto.ClusterOutput;
 import com.tripmap.tool.cluster.dto.DayCluster;
@@ -227,54 +228,18 @@ public class DateArrangeNode implements NodeAction {
 
     // ===================== 工具方法 =====================
 
-    /** 读背景：兼容引擎反序列化可能给出的 Map 形态 */
+    /** 读背景：checkpoint 反序列化可能给出 Map 形态，经 StateReadSupport 按声明类型还原 */
     private BackgroundSchema readBackground(OverAllState state) {
-        Optional<Object> raw = state.value(StateKeys.BACKGROUND);
-        if (raw.isEmpty() || raw.get() == null) {
-            return null;
-        }
-        Object value = raw.get();
-        if (value instanceof BackgroundSchema background) {
-            return background;
-        }
-        log.warn("background 非 BackgroundSchema 形态（{}），按缺失处理", value.getClass().getName());
-        return null;
+        return StateReadSupport.read(state, StateKeys.BACKGROUND, BackgroundSchema.class);
     }
 
-    /** 读聚类结果：兼容引擎反序列化可能给出的 Map 形态 */
+    /** 读聚类结果：checkpoint 反序列化可能给出 Map 形态，经 StateReadSupport 按声明类型还原 */
     private ClusterOutput readClusters(OverAllState state) {
-        Optional<Object> raw = state.value(StateKeys.CLUSTERS);
-        if (raw.isEmpty() || raw.get() == null) {
-            return null;
-        }
-        Object value = raw.get();
-        if (value instanceof ClusterOutput clusters) {
-            return clusters;
-        }
-        log.warn("clusters 非 ClusterOutput 形态（{}），按缺失处理", value.getClass().getName());
-        return null;
+        return StateReadSupport.read(state, StateKeys.CLUSTERS, ClusterOutput.class);
     }
 
-    /** 读日内编排结果：兼容引擎反序列化可能给出的形态（元素必须逐个为 DayArrangeResult） */
+    /** 读日内编排结果：checkpoint 反序列化可能给出 List&lt;Map&gt; 形态，经 StateReadSupport 按元素类型还原 */
     private List<DayArrangeResult> readDayArrange(OverAllState state) {
-        Optional<Object> raw = state.value(StateKeys.DAY_ARRANGE);
-        if (raw.isEmpty() || raw.get() == null) {
-            return null;
-        }
-        Object value = raw.get();
-        if (value instanceof List<?> list) {
-            List<DayArrangeResult> results = new ArrayList<>();
-            for (Object item : list) {
-                if (!(item instanceof DayArrangeResult result)) {
-                    log.warn("day_arrange 元素非 DayArrangeResult 形态（{}），按缺失处理",
-                            item == null ? "null" : item.getClass().getName());
-                    return null;
-                }
-                results.add(result);
-            }
-            return results;
-        }
-        log.warn("day_arrange 非 List 形态（{}），按缺失处理", value.getClass().getName());
-        return null;
+        return StateReadSupport.readList(state, StateKeys.DAY_ARRANGE, DayArrangeResult.class);
     }
 }
