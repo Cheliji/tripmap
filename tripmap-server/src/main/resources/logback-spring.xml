@@ -21,7 +21,7 @@
             <defaultValue>default</defaultValue>
         </discriminator>
         <sift>
-            <appender name="FILE-${testCase}" class="ch.qos.logback.core.FileAppender">
+            <appender name="FILE-${testCase}" class="com.tripmap.server.config.Utf8BomFileAppender">
                 <file>logs/test-${testCase}.log</file>
                 <append>false</append>
                 <encoder>
