@@ -46,4 +46,10 @@ public final class PromptKeys {
 
     /** 日期编排节点：分配输出 JSON Schema（同源两用） */
     public static final String DATE_ASSIGN_SCHEMA = "date.assign.schema";
+
+    /**
+     * 攻略生成节点：攻略撰写 system prompt（TASKS 3.10.1/3.10.2：按已定顺序叙述、
+     * 禁增删调换景点、事实必须引用联网搜索来源、输出三节 Markdown 格式）。
+     */
+    public static final String GUIDE_WRITE = "guide.write";
 }

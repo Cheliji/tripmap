@@ -163,4 +163,61 @@ class OpenAiCompatibleChatClientTest {
         assertThrows(IllegalArgumentException.class, () -> newClient().chat(ChatContext.create()));
         System.out.println("空上下文快速失败");
     }
+
+    @Test
+    void 流式增量逐段回调并聚合全文() throws Exception {
+        System.out.println("===== 场景：流式（SSE）增量逐段回调 + 聚合全文（3.10.4） =====");
+        String sse = """
+                data: {"choices":[{"delta":{"role":"assistant","content":""}}]}
+
+                data: {"choices":[{"delta":{"content":"灵隐寺"}}]}
+
+                : keep-alive
+                data: {"choices":[{"delta":{"content":"依山而建。"}}]}
+
+                data: {"choices":[{"delta":{"content":"[1]"}}]}
+
+                data: {"choices":[{"delta":{},"finish_reason":"stop"}]}
+
+                data: [DONE]
+
+                """;
+        server.enqueue(new MockResponse().setResponseCode(200)
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody(sse));
+
+        java.util.List<String> tokens = new java.util.ArrayList<>();
+        ChatResponse response = newClient().chatStream(ChatContext.of("s", "u"), tokens::add);
+
+        System.out.println("增量段=" + tokens + "，聚合=" + response.content());
+        assertEquals(java.util.List.of("灵隐寺", "依山而建。", "[1]"), tokens);
+        assertEquals("灵隐寺依山而建。[1]", response.content());
+        assertEquals("DeepSeek", response.supplier());
+
+        RecordedRequest request = server.takeRequest(1, TimeUnit.SECONDS);
+        String body = request.getBody().readUtf8();
+        System.out.println("请求体: " + body);
+        assertTrue(body.contains("\"stream\":true"), "流式请求应带 stream=true: " + body);
+        assertFalse(body.contains("response_format"), "流式请求不注入 JSON 约束: " + body);
+        assertEquals("text/event-stream", request.getHeader("Accept"));
+        System.out.println("断言通过: 只取 delta.content，忽略 role/心跳/finish_reason，聚合结果与请求体口径均正确");
+    }
+
+    @Test
+    void 流式请求限流429重试后成功() {
+        System.out.println("===== 场景：流式请求 429 → 尚未推送增量，重试成功 =====");
+        server.enqueue(new MockResponse().setResponseCode(429));
+        server.enqueue(new MockResponse().setResponseCode(200)
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody("data: {\"choices\":[{\"delta\":{\"content\":\"你好\"}}]}\n\ndata: [DONE]\n\n"));
+
+        java.util.List<String> tokens = new java.util.ArrayList<>();
+        ChatResponse response = newClient().chatStream(ChatContext.of("s", "u"), tokens::add);
+
+        System.out.println("增量段=" + tokens + "，请求次数=" + server.getRequestCount());
+        assertEquals(java.util.List.of("你好"), tokens);
+        assertEquals("你好", response.content());
+        assertEquals(2, server.getRequestCount());
+        System.out.println("断言通过: 未推送增量的 429 可重试，重试后正常流式返回");
+    }
 }

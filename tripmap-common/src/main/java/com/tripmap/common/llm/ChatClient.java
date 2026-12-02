@@ -1,5 +1,7 @@
 package com.tripmap.common.llm;
 
+import java.util.function.Consumer;
+
 /**
  * 统一 LLM ChatClient 抽象（M3 任务 3.1.1）。
  *
@@ -39,5 +41,26 @@ public interface ChatClient {
     /** 单轮便捷入口：system + user 两轮消息，只取输出文本 */
     default String chatText(String systemPrompt, String userMessage) {
         return chatText(ChatContext.of(systemPrompt, userMessage));
+    }
+
+    /**
+     * 流式对话补全（M3 任务 3.10.4：攻略 token stream，供 SSE {@code token_stream} 使用）。
+     *
+     * <p>逐段回调 {@code onToken}（增量文本，调用方按到达顺序拼接即得全文），
+     * 返回与 {@link #chat(ChatContext)} 同形状的全量聚合结果。流式只影响"怎么送达"，
+     * 不改变契约：结构化输出仍走 {@link StructuredChatClient} 的非流式通道。</p>
+     *
+     * <p><b>默认实现退化为非流式</b>：一次 {@link #chat(ChatContext)} 后把完整文本
+     * 作为单段回调。这样不支持 SSE 的供应商/装饰器不会让上层失败（前端仅失去
+     * 打字机效果，仍能收到全文），实现类可按供应商能力覆写为真正的增量流。</p>
+     *
+     * @param context 对话上下文
+     * @param onToken 增量文本回调（非空；实现类应保证回调发生在"收到即推"的时序上）
+     * @return 聚合结果（内容与逐段回调拼接结果一致）
+     */
+    default ChatResponse chatStream(ChatContext context, Consumer<String> onToken) {
+        ChatResponse response = chat(context);
+        onToken.accept(response.content());
+        return response;
     }
 }
