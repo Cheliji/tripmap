@@ -40,4 +40,10 @@ public final class PromptKeys {
 
     /** 日内编排节点：编排输出 JSON Schema（同源两用） */
     public static final String ARRANGE_DAY_SCHEMA = "arrange.day.schema";
+
+    /** 日期编排节点：簇↔日期全局分配 system prompt */
+    public static final String DATE_ASSIGN = "date.assign";
+
+    /** 日期编排节点：分配输出 JSON Schema（同源两用） */
+    public static final String DATE_ASSIGN_SCHEMA = "date.assign.schema";
 }
