@@ -28,7 +28,22 @@ public class FixHint {
     /** 修复类型：预算修正提示（候选筛选/时间线节点消费） */
     public static final String TYPE_BUDGET = "BUDGET";
 
-    /** 修复类型（3.8 定稿枚举：FORBIDDEN_PAIRS / SUBSTITUTE / BUDGET） */
+    /**
+     * 修复类型：偏好不匹配（任务 3.11.3 新增，候选筛选节点消费——按偏好权重重选品）。
+     * 与 {@link #TYPE_SUBSTITUTE} 区分：替补是「换进当日备选点」，偏好问题是「整池重排优先级」。
+     */
+    public static final String TYPE_PREFERENCE = "PREFERENCE";
+
+    /** 修复类型：节奏不合理（任务 3.11.3 新增，时间线节点消费——压缩节奏/裁尾） */
+    public static final String TYPE_PACE = "PACE";
+
+    /** 修复类型：攻略可读性不足（任务 3.11.3 新增，攻略节点消费——重写表达、不改序） */
+    public static final String TYPE_GUIDE_READABILITY = "GUIDE_READABILITY";
+
+    /**
+     * 修复类型（3.8 定稿三类 + 3.11.3 软评分三类）：
+     * FORBIDDEN_PAIRS / SUBSTITUTE / BUDGET / PREFERENCE / PACE / GUIDE_READABILITY。
+     */
     private String type;
 
     /** 通勤禁配对（"idA:idB" 列表，type=FORBIDDEN_PAIRS 时回灌聚类重解） */

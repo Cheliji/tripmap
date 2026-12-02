@@ -52,4 +52,13 @@ public final class PromptKeys {
      * 禁增删调换景点、事实必须引用联网搜索来源、输出三节 Markdown 格式）。
      */
     public static final String GUIDE_WRITE = "guide.write";
+
+    /**
+     * 评测节点：软评分 system prompt（TASKS 3.11.2：偏好匹配度/节奏合理性/攻略可读性
+     * 三维度打分 + 结构化问题清单；问题类别闭集与 EvalIssueType 码值一致）。
+     */
+    public static final String EVAL_SOFT = "eval.soft";
+
+    /** 评测节点：软评分输出 JSON Schema（同源两用） */
+    public static final String EVAL_SOFT_SCHEMA = "eval.soft.schema";
 }
