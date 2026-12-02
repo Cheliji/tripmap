@@ -139,8 +139,8 @@ class DayArrangeNodeTest {
     }
 
     private DayArrangeNode newNode(FakeChatClient fake) {
-        return new DayArrangeNode(new StructuredChatClient(fake), new PromptStore(),
-                commuteTool, weatherTool, CommuteMode.BUS);
+        return new DayArrangeNode(new ClusterDayArranger(new StructuredChatClient(fake), new PromptStore(),
+                commuteTool, weatherTool, CommuteMode.BUS));
     }
 
     private BackgroundSchema background() {
@@ -328,10 +328,10 @@ class DayArrangeNodeTest {
                 () -> run(newNode(fake), clusterOutput));
 
         System.out.printf("  LLM 调用次数 = %d（预期 %d：首次 + 重问 %d 次）%n",
-                fake.totalCalls.get(), 1 + DayArrangeNode.MAX_REASK, DayArrangeNode.MAX_REASK);
+                fake.totalCalls.get(), 1 + ClusterDayArranger.MAX_REASK, ClusterDayArranger.MAX_REASK);
         System.out.printf("  异常 code=%d，message=%s%n", e.getCode(), e.getMessage());
 
-        assertEquals(1 + DayArrangeNode.MAX_REASK, fake.totalCalls.get());
+        assertEquals(1 + ClusterDayArranger.MAX_REASK, fake.totalCalls.get());
         assertEquals(400004, e.getCode());
         assertTrue(e.getMessage().contains("持续不合格"));
     }
