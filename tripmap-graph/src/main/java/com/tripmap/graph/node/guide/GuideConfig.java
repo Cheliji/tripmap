@@ -62,9 +62,9 @@ public class GuideConfig {
     @Builder.Default
     private final String noticesFallback = "本次未获取到可引用的联网素材，注意事项暂缺，建议出行前查阅官方渠道。";
 
-    /** 远期天气降级提示（行程窗口超出预报窗口时追加到注意事项） */
+    /** 远期天气降级提示（行程窗口超出预报窗口或天气服务不可用时追加到注意事项） */
     @Builder.Default
-    private final String farWeatherHint = "行程中部分日期超出天气预报窗口，本攻略天气信息仅作历史气候参考，请出行前一周再次确认。";
+    private final String farWeatherHint = "行程中部分日期暂无天气预报（超出预报窗口或天气服务不可用），本攻略天气信息仅作参考，请出行前一周再次确认。";
 
     /** MVP 默认口径 */
     public static GuideConfig mvpDefault() {

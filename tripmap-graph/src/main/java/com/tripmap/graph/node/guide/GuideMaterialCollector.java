@@ -66,7 +66,14 @@ public class GuideMaterialCollector {
                 break;
             }
             String query = template.replace("{city}", background.getCity());
-            WebSearchOutput output = webSearchTool.execute(WebSearchInput.builder().query(query).build());
+            final WebSearchOutput output;
+            try {
+                output = webSearchTool.execute(WebSearchInput.builder().query(query).build());
+            } catch (RuntimeException e) {
+                // 联网素材靠“有则引用、无则降级”，单次搜索失败不得拖垮整份行程（非阻塞选型，§14）
+                log.warn("攻略素材：查询「{}」失败，按无来源降级：{}", query, e.getMessage());
+                continue;
+            }
             List<SearchSourceItem> results = output == null || output.getResults() == null
                     ? List.of() : output.getResults();
             if (results.isEmpty()) {
@@ -111,11 +118,19 @@ public class GuideMaterialCollector {
         }
         int dayCount = BackgroundRules.dayCount(background);
         int queryDays = Math.min(dayCount, config.getForecastDays());
-        WeatherQueryOutput output = weatherQueryTool.execute(WeatherQueryInput.builder()
-                .city(background.getCity())
-                .startDate(background.getStartDate())
-                .days(queryDays)
-                .build());
+        final WeatherQueryOutput output;
+        try {
+            output = weatherQueryTool.execute(WeatherQueryInput.builder()
+                    .city(background.getCity())
+                    .startDate(background.getStartDate())
+                    .days(queryDays)
+                    .build());
+        } catch (RuntimeException e) {
+            // 天气为非阻塞素材：服务不可用时全部按“无预报”降级，不阻断攻略生成
+            log.warn("攻略素材：天气查询失败，全部日期按无预报降级：{}", e.getMessage());
+            return new WeatherBlock("（天气服务暂不可用：逐日均无预报，禁止编造具体天气，出行前请再次确认）",
+                    days.size(), true, List.of("天气工具调用失败：" + e.getMessage()));
+        }
         Map<String, DailyWeather> byDate = new HashMap<>();
         if (output != null && output.getDaily() != null) {
             for (DailyWeather weather : output.getDaily()) {

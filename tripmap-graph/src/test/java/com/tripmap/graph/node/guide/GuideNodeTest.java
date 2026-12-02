@@ -433,7 +433,47 @@ class GuideNodeTest {
         guide.getNotices().lines().forEach(l -> System.out.println("    " + l));
 
         assertTrue(fake.userMessages.get(0).contains("2026-12-06（周日）：无预报"), "远期日期应显式标注无预报");
-        assertTrue(guide.getNotices().contains("超出天气预报窗口"), "注意事项应追加远期天气提示");
+        assertTrue(guide.getNotices().contains("暂无天气预报"), "注意事项应追加远期天气提示");
         assertTrue(guide.getNotices().contains("出行前一周再次确认"));
+    }
+
+    @Test
+    void 外部工具失败_素材降级不阻断攻略生成() {
+        System.out.println("""
+
+                ========== 场景：3.10.1/3.10.2 外部服务失败 —— 搜索/天气异常均降级，不阻断行程 ==========""");
+        when(searchTool.execute(any())).thenThrow(
+                new com.tripmap.common.exception.ExternalApiException(
+                        com.tripmap.common.result.ResultCode.EXTERNAL_SEARCH, "DeepSeek", true));
+        when(weatherTool.execute(any())).thenThrow(
+                new com.tripmap.common.exception.ExternalApiException(
+                        com.tripmap.common.result.ResultCode.EXTERNAL_WEATHER, "QWeather", true));
+        FakeChatClient fake = new FakeChatClient(attempt -> """
+                ## 城市概览
+                （无素材）
+
+                ## 行程安排
+
+                ### 第 1 天（2026-12-05 周六）
+
+                上午先游灵隐寺，随后步行前往飞来峰。
+
+                ### 第 2 天（2026-12-06 周日）
+
+                上午参观浙江省博物馆。
+
+                ## 注意事项
+                （无素材）
+                """);
+        RecordingSink sink = new RecordingSink();
+
+        Map<String, Object> update = newNode(fake, sink).apply(new OverAllState(state()));
+        GuideContent guide = guide(update);
+        printGuide(guide);
+        System.out.println("  概览=" + guide.getCityOverview());
+
+        assertTrue(guide.isFactsDegraded(), "搜索失败应向降级处理");
+        assertTrue(guide.getNotices().contains("暂无天气预报"), "天气失败应追加不可用提示");
+        assertEquals(GuideNode.NEXT_EVAL, update.get(StateKeys.NEXT_NODE), "素材降级不应阻断攻略生成");
     }
 }
